@@ -18,7 +18,10 @@ const MANUAL_LAYOUT = $arguments.manual === GROUP_LAYOUT.REGION
   ? GROUP_LAYOUT.REGION
   : GROUP_LAYOUT.NODE;
 
-// 测速间隔，同时作用于 <机场> AUTO、地区组和 ALL AUTO。
+// 自动选择类型：默认 urltest，显式传 autotype=smart 时使用 smart。
+const AUTO_TYPE = $arguments.autotype === "smart" ? "smart" : "urltest";
+
+// 测速间隔，同时作用于 <机场> AUTO、地区组。以下测速说明针对 urltest。
 // 不传就不写这个字段，用 sing-box 自己的默认值（C.DefaultURLTestInterval = 3 分钟）。
 //
 // 它决定的是「节点挂了多久能被换走」的上限 —— 拨号失败时 sing-box 不会换节点
@@ -192,6 +195,9 @@ function Policy(tag, type) {
   // internal connections will always be interrupted.」受影响的是从入站进来
   // 的连接，也就是你实际上网的那些；sing-box 自己发起的内部连接本来就一律掐。
   this.interrupt_exist_connections = true;
+  if (type === "smart") {
+    this.expected_status = "204";
+  }
 }
 
 // ===========================================
@@ -200,7 +206,7 @@ function Policy(tag, type) {
 
 let proxyPolicies = new Policy("proxy", "selector"); // 用户手动选择代理的分组
 
-// AUTO 默认装【地区组】，也可以通过 auto=node 改为直接装节点。
+// AUTO 默认装【地区组】，也可以通过 auto=node 改为直接装节点。以下分析针对 urltest。
 //
 // 曾经改成过扁平（直接装该机场所有节点），理由是少一道 tolerance 门槛、
 // 延迟判断更准。后来读 sing-box 源码发现那个理由站不住，而代价很实在：
@@ -223,7 +229,7 @@ let proxyPolicies = new Policy("proxy", "selector"); // 用户手动选择代理
 //
 // 机场稳定时两者差别不大，机场抖动时扁平是最坏的结构。
 let autoPolicies = Array.from(airports, (airport) => {
-  let policy = new Policy(`${airport} AUTO`, "urltest");
+  let policy = new Policy(`${airport} AUTO`, AUTO_TYPE);
   if (AUTO_INTERVAL) policy.interval = AUTO_INTERVAL;
 
   policy.outbounds.push(...airportMembers(airport, AUTO_LAYOUT));
@@ -283,20 +289,6 @@ let aiPolicies = new Policy("AI", "selector");
 aiPolicies.outbounds.push(...extractProxyTagsExcluding(proxyNodes, /(hong kong)/i));
 
 
-// 跨机场自动测速：装的是各机场的 AUTO 组，不是节点。
-
-// 这样和平铺所有节点是等价的：sing-box 比较组的延迟时会一路往下钻到真正的
-// 节点（RealTag），所以「各机场最快里的最快」就是全局最快。但成员只有机场数
-// 那么几项，面板里比铺开一两百个节点干净得多。
-//
-// 只有一个机场时不建 —— 那时它和 <机场> AUTO 内容完全一样，纯冗余。
-let allAutoPolicy = airports.size > 1 ? new Policy("ALL AUTO", "urltest") : null;
-if (allAutoPolicy) {
-  if (AUTO_INTERVAL) allAutoPolicy.interval = AUTO_INTERVAL;
-  allAutoPolicy.outbounds.push(...autoPolicies.map((p) => p.tag));
-}
-
-// ALL AUTO 排第一 —— selector 默认选中第一项，装完开箱即用就是全局最快。
 // 两个列表均按 airports 的顺序生成，按相同索引配对，无需重复搜索。
 const airportPolicyOrder = autoPolicies.flatMap((policy, index) => [
   policy,
@@ -304,7 +296,6 @@ const airportPolicyOrder = autoPolicies.flatMap((policy, index) => [
 ]);
 
 proxyPolicies.outbounds.push(
-  ...(allAutoPolicy ? [allAutoPolicy.tag] : []),
   ...airportPolicyOrder.map(p => p.tag),
   ...smartPolicies.map(p => p.tag)
 );
@@ -313,7 +304,7 @@ proxyPolicies.outbounds.push(
 
 /**
 // ===========================================
-// 国家策略组：urltest 类型
+// 国家策略组：默认 urltest 类型，autotype=smart 时为 smart
 // {
 //   "tag": "🇨🇳 B Taiwan",
 //   "type": "urltest",
@@ -329,7 +320,7 @@ proxyPolicies.outbounds.push(
 */
 let countryPolicies = Array.from(countries, (countryName) => {
   // 创建策略组
-  let countryPolicy = new Policy(countryName, "urltest");
+  let countryPolicy = new Policy(countryName, AUTO_TYPE);
   if (AUTO_INTERVAL) countryPolicy.interval = AUTO_INTERVAL;
 
   // 将匹配该国家名的所有节点 tag 添加到策略组的 outbounds
@@ -345,7 +336,6 @@ let countryPolicies = Array.from(countries, (countryName) => {
 config.outbounds.push(
   proxyPolicies,
   aiPolicies,
-  ...(allAutoPolicy ? [allAutoPolicy] : []),
   ...airportPolicyOrder,
   ...smartPolicies,
   ...countryPolicies,
