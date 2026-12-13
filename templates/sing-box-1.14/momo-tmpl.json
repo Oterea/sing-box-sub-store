@@ -235,46 +235,39 @@
                 "outbound": "proxy"
             },
             {
-                "port": [
-                    22,
-                    3306,
-                    3307
-                ],
+                "rule_set": "geosite/private",
                 "action": "route",
                 "outbound": "direct"
             },
             {
-                "rule_set": [
-                    "geoip/private",
-                    "geosite/private"
-                ],
+                "rule_set": "geosite/youtube",
                 "action": "route",
-                "outbound": "direct"
+                "outbound": "YouTube"
             },
             {
-                "rule_set": [
-                    "geosite/category-ai-!cn"
-                ],
+                "rule_set": "geosite/google",
+                "action": "route",
+                "outbound": "Google"
+            },
+            {
+                "rule_set": "geosite/category-ai-!cn",
                 "action": "route",
                 "outbound": "AI"
             },
             {
-                "rule_set": [
-                    "geosite/youtube",
-                    "geoip/google",
-                    "geosite/google",
-                    "geosite/github"
-                ],
+                "rule_set": "geosite/github",
                 "action": "route",
-                "outbound": "proxy"
+                "outbound": "GitHub"
             },
             {
-                "rule_set": [
-                    "geoip/telegram",
-                    "geosite/telegram"
-                ],
+                "rule_set": "geosite/telegram",
                 "action": "route",
-                "outbound": "proxy"
+                "outbound": "Telegram"
+            },
+            {
+                "rule_set": "geosite/cn",
+                "action": "route",
+                "outbound": "direct"
             },
             {
                 "rule_set": "geosite/geolocation-!cn",
@@ -282,10 +275,12 @@
                 "outbound": "proxy"
             },
             {
-                "rule_set": [
-                    "geosite/cn",
-                    "geoip/cn"
-                ],
+                "rule_set": "geoip/telegram",
+                "action": "route",
+                "outbound": "Telegram"
+            },
+            {
+                "rule_set": "geoip/cn",
                 "action": "route",
                 "outbound": "direct"
             }
@@ -306,8 +301,6 @@
                     "geosite/telegram",
                     "geosite/youtube",
                     "geoip/cn",
-                    "geoip/google",
-                    "geoip/private",
                     "geoip/telegram"
                 ]
             }
@@ -315,9 +308,39 @@
     },
     "outbounds": [
         {
-            "type": "direct",
             "tag": "direct",
+            "type": "direct",
             "domain_resolver": "dns-ali"
+        },
+        {
+            "tag": "proxy",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "YouTube",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "Google",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "AI",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "GitHub",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "Telegram",
+            "type": "selector",
+            "outbounds": []
         }
     ]
 }
