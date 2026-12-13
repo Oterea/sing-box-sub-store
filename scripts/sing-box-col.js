@@ -7,16 +7,13 @@
 // 从外部参数中解构获取 type 和 name
 const { type, name } = $arguments;
 
-// 机场 AUTO / MANUAL 的成员层级。
-// 默认 AUTO 按地区测速，MANUAL 平铺节点；两个参数彼此独立。
+// 机场 AUTO 的成员层级。
+// 默认 AUTO 按地区测速，也可以通过 auto=node 平铺节点。
 // 只接受 region 或 node，其他值按默认值处理，避免生成空策略组。
 const GROUP_LAYOUT = { REGION: "region", NODE: "node" };
 const AUTO_LAYOUT = $arguments.auto === GROUP_LAYOUT.NODE
   ? GROUP_LAYOUT.NODE
   : GROUP_LAYOUT.REGION;
-const MANUAL_LAYOUT = $arguments.manual === GROUP_LAYOUT.REGION
-  ? GROUP_LAYOUT.REGION
-  : GROUP_LAYOUT.NODE;
 
 // 自动选择类型：默认 urltest，显式传 autotype=smart 时使用 smart。
 const AUTO_TYPE = $arguments.autotype === "smart" ? "smart" : "urltest";
@@ -204,8 +201,6 @@ function Policy(tag, type) {
 // 策略组初始化
 // ===========================================
 
-let proxyPolicies = new Policy("proxy", "selector"); // 用户手动选择代理的分组
-
 // AUTO 默认装【地区组】，也可以通过 auto=node 改为直接装节点。以下分析针对 urltest。
 //
 // 曾经改成过扁平（直接装该机场所有节点），理由是少一道 tolerance 门槛、
@@ -237,17 +232,8 @@ let autoPolicies = Array.from(airports, (airport) => {
   return policy;
 });
 
-let manualPolicies = Array.from(airports, (airport) => {
-  let policyName = `${airport} MANUAL`;
-  let policy = new Policy(policyName, "selector");
-
-  policy.outbounds.push(...airportMembers(airport, MANUAL_LAYOUT));
-
-  return policy;
-});
-
-// SMART 装【节点】，是 MANUAL 的下一层：MANUAL 能选到「新加坡」，
-// SMART 才能选到「新加坡 16」。默认关闭，避免普通订阅无条件生成节点级策略组。
+// SMART 装【节点】，供外部 sing-box-smart 程序选择具体节点。
+// 默认关闭，避免普通订阅无条件生成节点级策略组。
 //
 // 为什么需要节点级 SMART 组：urltest 只按延迟选，没有「可靠性」这个概念。
 // protocol/group/urltest.go 里 Select 的判据只有 history.Delay 一个量，而
@@ -277,31 +263,6 @@ let smartPolicies = SMART_ENABLED ? Array.from(airports, (airport) => {
   return policy;
 }) : [];
 
-// openai 分组，专门收集非香港的节点
-let aiPolicies = new Policy("AI", "selector");
-
-
-// ===========================================
-// 构建策略组的节点引用关系
-// ===========================================
-
-// ai 分组包含除 "hong kong" 节点以外的所有节点
-aiPolicies.outbounds.push(...extractProxyTagsExcluding(proxyNodes, /(hong kong)/i));
-
-
-// 两个列表均按 airports 的顺序生成，按相同索引配对，无需重复搜索。
-const airportPolicyOrder = autoPolicies.flatMap((policy, index) => [
-  policy,
-  manualPolicies[index],
-]);
-
-proxyPolicies.outbounds.push(
-  ...airportPolicyOrder.map(p => p.tag),
-  ...smartPolicies.map(p => p.tag)
-);
-
-
-
 /**
 // ===========================================
 // 国家策略组：默认 urltest 类型，autotype=smart 时为 smart
@@ -330,13 +291,38 @@ let countryPolicies = Array.from(countries, (countryName) => {
   return countryPolicy;
 });
 
+// ===========================================
+// 构建策略组的节点引用关系
+// ===========================================
+
+// 主代理组与业务组共享机场 AUTO、SMART、地区组及真实节点。
+const sharedMembers = [...new Set([
+  ...autoPolicies.map(p => p.tag),
+  ...smartPolicies.map(p => p.tag),
+  ...countryPolicies.map(p => p.tag),
+  ...proxyNodes.map(p => p.tag)
+])];
+
+// 模板中 outbounds 为空数组的 selector，由脚本自动填充。
+// proxy 直接选择共享成员，业务组额外支持跟随 proxy 和直连。
+// 已有成员的自定义策略组保持不变。
+config.outbounds.forEach((outbound) => {
+  if (outbound.type !== "selector") return;
+
+  if (Array.isArray(outbound.outbounds) && outbound.outbounds.length === 0) {
+    outbound.outbounds = outbound.tag === "proxy"
+      ? [...sharedMembers]
+      : ["proxy", "direct", ...sharedMembers];
+  }
+
+  outbound.interrupt_exist_connections ??= true;
+});
+
 /**
  * 添加策略组到配置
  */
 config.outbounds.push(
-  proxyPolicies,
-  aiPolicies,
-  ...airportPolicyOrder,
+  ...autoPolicies,
   ...smartPolicies,
   ...countryPolicies,
   ...proxyNodes
@@ -345,12 +331,10 @@ config.outbounds.push(
 /**
  * 兜底处理：空策略组补一个 COMPATIBLE(direct)
  *
- * 必须放在 push 之后。放在前面时 config.outbounds 里只有模板自带的 direct，
- * 而 direct 根本没有 outbounds 字段 —— 要保护的那些组还没建出来，这段等于没跑。
+ * 必须放在 push 之后，确保模板策略组及动态生成的策略组都已完成构建。
  *
- * 空的 selector / urltest 会让 sing-box 直接拒绝启动（missing tags）。触发场景
- * 是实打实的：订阅拉到 0 个节点（机场跑路、续费忘了、拉订阅时断网），或者订阅
- * 里全是香港节点导致 AI 组（定义为「所有非香港节点」）为空。
+ * 空的 selector / urltest / smart 可能导致 sing-box 无法启动。触发场景
+ * 是实打实的：订阅拉到 0 个节点（机场跑路、续费忘了、拉订阅时断网）。
  */
 config.outbounds.forEach((outbound) => {
   if (Array.isArray(outbound.outbounds) && outbound.outbounds.length === 0) {
