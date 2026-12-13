@@ -1,3 +1,4 @@
+
 {
     "log": {
         "disabled": false,
@@ -243,21 +244,29 @@
                 "outbound": "direct"
             },
             {
-                "rule_set": [
-                    "geosite/category-ai-!cn"
-                ],
+                "rule_set": "geosite/youtube",
+                "action": "route",
+                "outbound": "YouTube"
+            },
+            {
+                "rule_set": "geosite/google",
+                "action": "route",
+                "outbound": "Google"
+            },
+            {
+                "rule_set": "geosite/category-ai-!cn",
                 "action": "route",
                 "outbound": "AI"
             },
             {
-                "rule_set": [
-                    "geosite/youtube",
-                    "geosite/google",
-                    "geosite/github",
-                    "geosite/telegram"
-                ],
+                "rule_set": "geosite/github",
                 "action": "route",
-                "outbound": "proxy"
+                "outbound": "GitHub"
+            },
+            {
+                "rule_set": "geosite/telegram",
+                "action": "route",
+                "outbound": "Telegram"
             },
             {
                 "rule_set": "geosite/cn",
@@ -276,7 +285,7 @@
             {
                 "rule_set": "geoip/telegram",
                 "action": "route",
-                "outbound": "proxy"
+                "outbound": "Telegram"
             },
             {
                 "rule_set": "geoip/cn",
@@ -307,9 +316,39 @@
     },
     "outbounds": [
         {
-            "type": "direct",
             "tag": "direct",
+            "type": "direct",
             "domain_resolver": "dns-ali"
+        },
+        {
+            "tag": "proxy",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "YouTube",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "Google",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "AI",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "GitHub",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "Telegram",
+            "type": "selector",
+            "outbounds": []
         }
     ]
 }
