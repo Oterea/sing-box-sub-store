@@ -1,11 +1,16 @@
+
 # sing-box 1.14 模板
 
-这些模板需要配合 [`scripts/sing-box-col.js`](../../scripts/sing-box-col.js) 使用。模板只提供基础配置，订阅节点和策略组由脚本生成。
+这些模板需要配合 [`scripts/sing-box-col.js`](../../scripts/sing-box-col.js) 使用。
+
+模板负责基础配置、主代理组、业务策略组、DNS、路由规则及规则集的定义；脚本负责获取订阅节点、生成机场和地区策略组，并自动填充模板中的策略组成员。
 
 ## 目录
 
 - [模板选择](#模板选择)
 - [脚本参数](#脚本参数)
+- [策略组](#策略组)
+- [自定义业务分流](#自定义业务分流)
 - [DNS 和路由](#dns-和路由)
 - [Momo 普通模式](#momo-普通模式)
 - [Momo 仅核心模式](#momo-仅核心模式)
@@ -18,43 +23,238 @@
 | `universal-tmpl.json` | iPhone、macOS 等 sing-box 客户端 | TUN、系统 HTTP 代理、`mixed-in:7890` |
 | `linux-tmpl.json` | Linux 独立运行 sing-box | TUN、`auto_route`、`auto_redirect`、`bypass` |
 | `momo-tmpl.json` | Momo 普通代理模式 | 由 Momo 管理透明代理接管 |
-| `momo-old-tmpl.json` | 旧版 Momo 模板回退或对比 | 保留历史配置，不建议新部署使用 |
+| `momo-old-tmpl.json` | 旧版 Momo 历史模板 | 不再维护，不兼容新版 col 脚本 |
 | `momo-core-tmpl.json` | Momo 仅核心模式 | 由 sing-box 管理 TUN 和自动重定向 |
-| `annotated.json` | 阅读配置机制 | JSONC 注释版，不能直接运行 |
+| `annotated.json` | 阅读配置机制 | 带中文注释的 Universal 模板说明，不作为实际配置模板使用 |
+
+当前维护的四个运行模板采用统一的 DNS、业务分流规则、规则集和策略组定义，仅保留不同运行环境所需的网络接管及相关配置差异。
 
 ## 脚本参数
 
 在 `sing-box-col.js` 中按需设置：
 
-| 参数 | 作用 |
-| --- | --- |
-| `name=xxx` | Sub-Store 中的订阅名称 |
-| `type=col` | 处理组合订阅 |
-| `autointerval=30s` | 设置自动测速间隔 |
-| `auto=region\|node` | `<机场> AUTO` 默认按地区组测速，也可直接测速全部节点 |
-| `manual=region\|node` | `<机场> MANUAL` 默认平铺节点，也可按地区选择 |
-| `smart=on` | 生成 `<机场> SMART` 节点选择组，默认不生成 |
-| `strip-ech=on` | 删除节点的 `tls.ech`，默认保留 |
+| 参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| `name=xxx` | 无 | Sub-Store 中的订阅名称 |
+| `type=col` | 单订阅 | 处理组合订阅 |
+| `autointerval=30s` | 内核默认值 | 设置机场 AUTO 和地区组的测速间隔 |
+| `auto=region\|node` | `region` | 机场 AUTO 按地区组或真实节点进行自动选择 |
+| `autotype=urltest\|smart` | `urltest` | 设置机场 AUTO 和地区组的自动选择类型 |
+| `smart=on` | 关闭 | 生成供 sing-box-smart 使用的机场 SMART 选择组 |
+| `strip-ech=on` | 关闭 | 删除节点的 `tls.ech`，默认保留 |
+
+`autotype=smart` 需要实际运行的 sing-box 内核支持 `smart` 出站类型。
+
+`smart=on` 则用于生成供外部 [sing-box-smart](https://github.com/Oterea/sing-box-smart) 控制的 selector 策略组。
+
+两个参数相互独立，可以分别使用，也可以同时使用。
+
+原来的 `manual` 参数已取消，真实节点直接平铺到主代理组和各业务策略组中。
+
+详细参数及使用示例见：[scripts/README.md](../../scripts/README.md)。
+
+## 策略组
+
+### 模板定义的策略组
+
+| 策略组 | 类型 | 默认选择 | 作用 |
+| --- | --- | --- | --- |
+| `proxy` | selector | 第一个成员 | 主代理选择组 |
+| `YouTube` | selector | proxy | YouTube 独立分流 |
+| `Google` | selector | proxy | Google 独立分流 |
+| `AI` | selector | proxy | AI 服务独立分流 |
+| `GitHub` | selector | proxy | GitHub 独立分流 |
+| `Telegram` | selector | proxy | Telegram 域名及 IP 独立分流 |
+
+默认选择适用于没有已保存选择记录，且未显式指定 `default` 的情况。
+
+### 脚本生成的策略组
+
+| 策略组 | 类型 | 成员 |
+| --- | --- | --- |
+| `<机场> AUTO` | urltest / smart | 该机场的地区组或真实节点 |
+| `<机场> SMART` | selector | 该机场的所有真实节点，仅在 `smart=on` 时生成 |
+| 地区组 | urltest / smart | 对应地区的真实节点 |
+
+各业务策略组共享已有的机场和地区策略组，不会为每个业务重复生成自动选择组。
+
+不再生成独立的 MANUAL 策略组。
+
+### 策略组成员
+
+| 成员 | proxy | 业务策略组 |
+| --- | --- | --- |
+| `proxy` | — | ✓ |
+| `direct` | — | ✓ |
+| 各机场 AUTO | ✓ | ✓ |
+| 各机场 SMART（可选） | ✓ | ✓ |
+| 各地区组 | ✓ | ✓ |
+| 所有真实节点 | ✓ | ✓ |
+
+各业务策略组默认跟随 `proxy`，也可以独立选择机场、地区、真实节点或直连。
+
+AI 策略组不再限制节点所属地区。
+
+真实节点保留订阅返回的排列顺序，不额外进行机场排序。
+
+### 模板与脚本的配合
+
+模板中的策略组采用以下形式：
+
+```json
+{
+    "tag": "Google",
+    "type": "selector",
+    "outbounds": []
+}
+```
+
+`outbounds: []` 表示该 selector 的成员由 `sing-box-col.js` 自动填充。
+
+脚本负责：
+
+- 生成机场 AUTO、SMART 和地区策略组；
+- 收集所有动态策略组及真实节点的 tag；
+- 填充模板中成员为空数组的 selector；
+- 默认设置 `interrupt_exist_connections: true`；
+- 使用 `COMPATIBLE` 直连出站处理空策略组。
+
+模板中已经声明非空成员列表的 selector 不会被重新填充成员。
+
+如果模板显式设置了 `interrupt_exist_connections: false`，脚本会保留该值。
+
+注意：`COMPATIBLE` 是直连兜底出站。订阅为空时，部分原本应该代理的流量可能直接连接。
+
+## 自定义业务分流
+
+主代理组及业务策略组由模板声明，脚本不再硬编码具体业务组名称。
+
+例如，需要增加 Netflix 独立分流，只需修改模板的三个位置。
+
+### 1. outbounds
+
+声明新的业务策略组：
+
+```json
+{
+    "tag": "Netflix",
+    "type": "selector",
+    "outbounds": []
+}
+```
+
+### 2. route.rules
+
+添加对应的路由规则：
+
+```json
+{
+    "rule_set": "geosite/netflix",
+    "action": "route",
+    "outbound": "Netflix"
+}
+```
+
+具体业务规则应放在可能覆盖该业务的宽泛规则之前。
+
+### 3. route.rule_set
+
+在现有规则集的 `tag` 数组中加入：
+
+```json
+"geosite/netflix"
+```
+
+前提是当前规则集来源提供对应的规则集。
+
+完成以上配置后，`sing-box-col.js` 会自动填充 Netflix 策略组的成员，不需要修改脚本。
 
 ## DNS 和路由
 
 模板的共同特点：
 
 - 使用真实 IP，不使用 FakeIP；
-- 具体 DNS、路由、TUN、ECH 和性能说明见根目录 README 的 FAQ；
-- 完整的请求流程见下方文档。
+- 使用 MetaCubeX/meta-rules-dat 提供的 SRS 规则集；
+- 国内域名和国内 IP 在规则模式下直连；
+- 私有网络直连；
+- 国内 DNS 使用阿里和腾讯 DNS 竞速；
+- 广告通过 DNS 规则拦截；
+- 业务流量支持独立选择代理出口；
+- 其他国外流量及未匹配流量默认使用 `proxy`。
+
+### 业务规则匹配顺序
+
+业务域名规则按照以下顺序匹配：
+
+```text
+YouTube
+  ↓
+Google
+  ↓
+AI
+  ↓
+GitHub
+  ↓
+Telegram
+```
+
+规则集之间可能存在重叠，因此需要注意匹配顺序。
+
+`geosite/google` 包含部分 YouTube 域名，所以 YouTube 排在 Google 前面。
+
+Google 排在 AI 前面，使同时命中 Google 和 AI 规则集的 Gemini、Antigravity 等服务优先使用 Google 策略组。
+
+Telegram 的域名和 IP 规则分别匹配，共用 Telegram 策略组。
+
+国内域名和国内 IP 规则分别匹配，均使用 `direct`，不额外创建 CN 策略组。
+
+### 规则集来源
+
+使用 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) 的 `sing` 分支：
+
+```text
+https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/{tag}.srs
+```
+
+当前维护的模板统一使用以下 11 个规则集：
+
+| 规则集 | 用途 |
+| --- | --- |
+| `geosite/category-ads-all` | DNS 广告拦截 |
+| `geosite/category-ai-!cn` | AI 服务分流 |
+| `geosite/cn` | 国内域名 |
+| `geosite/geolocation-!cn` | 非中国地区域名 |
+| `geosite/github` | GitHub 分流 |
+| `geosite/google` | Google 分流 |
+| `geosite/private` | 私有域名 |
+| `geosite/telegram` | Telegram 域名 |
+| `geosite/youtube` | YouTube 分流 |
+| `geoip/cn` | 国内 IP |
+| `geoip/telegram` | Telegram IP |
+
+### 相关说明
+
+DNS 规则和路由规则相互独立。
+
+业务策略组的选择决定连接使用哪个出口，不会自动修改 DNS 的上游服务器及其 detour。
+
+具体 DNS、路由、TUN、ECH 和性能说明见根目录 [README](../../README.md) 的 FAQ。
 
 完整流程见：[dns-routing-flow.md](docs/dns-routing-flow.md)。
 
-mixed 入站、HTTP Client、detour 与域名解析的详细流程见：[outbound-domain-resolver-flow.md](docs/outbound-domain-resolver-flow.md)。
+Mixed 入站、HTTP Client、detour 与域名解析的详细流程见：[outbound-domain-resolver-flow.md](docs/outbound-domain-resolver-flow.md)。
 
 ## Momo 普通模式
 
 使用 `momo-tmpl.json` 时：
 
-- 不要开启 Momo 的“仅核心”；
-- 透明代理接管由 Momo 管理；
-- 模板保留 Momo 使用的 DNS、Redirect、TProxy 和 TUN 入站。
+- 不开启 Momo 的“仅核心”；
+- 由 Momo 负责透明代理接管；
+- 保留 Momo 使用的 DNS、Redirect、TProxy 和 TUN 入站；
+- DNS 劫持通过 `dns-in` 入站完成；
+- TUN 不启用 `auto_route` 和 `auto_redirect`。
+
+除 Momo 专用入站、DNS 劫持规则及没有 Mixed 入站的 resolve 规则外，其余分流逻辑与 Universal 模板保持一致。
 
 ## Momo 仅核心模式
 
@@ -64,17 +264,43 @@ mixed 入站、HTTP Client、detour 与域名解析的详细流程见：[outboun
 - TUN 接口名：`momo`；
 - `auto_route: true`；
 - `auto_redirect: true`；
-- mixed 入站：`0.0.0.0:7890`；
-- 不设置 `platform.http_proxy`，不会自动修改宿主机系统代理。
+- Mixed 入站：`0.0.0.0:7890`；
+- 不设置 `platform.http_proxy`，不会通过该配置自动修改宿主机系统代理。
+
+使用 `bypass` 优化符合条件的私有 IP 和国内 IP 流量，减少 sing-box 用户态转发开销。
+
+OpenWrt / ImmortalWrt 环境下，NFQUEUE 预匹配需要与当前内核版本匹配的模块：
+
+```text
+kmod-nfnetlink-queue
+kmod-nft-queue
+```
+
+如果日志出现 `pre-match disabled`，说明预匹配功能未启用。
 
 `bypass` 和 Momo 仅核心模式的内核要求见根目录 README 的 FAQ。
 
 ## 运行前检查
 
-生成最终配置后再运行，不要直接运行未填充节点的模板。建议先执行：
+模板中的空 selector 只是占位定义，必须经过 `sing-box-col.js` 填充后才能运行。
+
+生成最终配置后，建议先执行：
 
 ```sh
 sing-box check -c config.json
 ```
 
-旧版本模板仍保留在 `templates/sing-box-1.11/`、`1.12/` 和 `1.13/`，新配置建议使用本目录的 1.14 模板。
+当前维护的模板：
+
+- `universal-tmpl.json`
+- `linux-tmpl.json`
+- `momo-tmpl.json`
+- `momo-core-tmpl.json`
+
+以上模板需要与新版 `sing-box-col.js` 配套使用。
+
+旧版本模板仍保留在 `templates/sing-box-1.11/`、`1.12/` 和 `1.13/`，但不再同步本次策略组架构调整。
+
+`momo-old-tmpl.json` 同样作为历史模板保留，不再维护。
+
+旧模板如需继续使用，应搭配对应的历史版本脚本，或自行适配新版策略组定义。
