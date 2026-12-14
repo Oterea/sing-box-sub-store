@@ -1,9 +1,8 @@
-
 # sing-box 1.15 模板
 
-这些模板需要配合 [`scripts/sing-box-col.js`](../../scripts/sing-box-col.js) 使用。
+这些模板需要配合 [`scripts/sing-box.js`](../../scripts/sing-box.js) 使用。
 
-模板负责基础配置、主代理组、业务策略组、DNS、路由规则及规则集的定义；脚本负责获取订阅节点、生成机场和地区策略组，并自动填充模板中的策略组成员。
+模板负责基础配置、主代理组、业务策略组、DNS、路由规则及规则集的定义；脚本负责获取订阅节点、识别机场和地区归属、生成机场和地区策略组，并自动填充模板中的策略组成员。
 
 ## 目录
 
@@ -23,7 +22,7 @@
 | `universal-tmpl.json` | iPhone、macOS 等 sing-box 客户端 | TUN、系统 HTTP 代理、`mixed-in:7890` |
 | `linux-tmpl.json` | Linux 独立运行 sing-box | TUN、`auto_route`、`auto_redirect`、`bypass` |
 | `momo-tmpl.json` | Momo 普通代理模式 | 由 Momo 管理透明代理接管 |
-| `momo-old-tmpl.json` | 旧版 Momo 历史模板 | 不再维护，不兼容新版 col 脚本 |
+| `momo-old-tmpl.json` | 旧版 Momo 历史模板 | 不再维护，不兼容新版 sing-box.js 脚本 |
 | `momo-core-tmpl.json` | Momo 仅核心模式 | 由 sing-box 管理 TUN 和自动重定向 |
 | `annotated.json` | 阅读配置机制 | 带中文注释的 Universal 模板说明，不作为实际配置模板使用 |
 
@@ -31,7 +30,7 @@
 
 ## 脚本参数
 
-在 `sing-box-col.js` 中按需设置：
+在 `sing-box.js` 中按需设置：
 
 | 参数 | 默认值 | 作用 |
 | --- | --- | --- |
@@ -42,12 +41,15 @@
 | `autotype=urltest\|smart` | `urltest` | 设置机场 AUTO 和地区组的自动选择类型 |
 | `smart=on` | 关闭 | 生成供 sing-box-smart 使用的机场 SMART 选择组 |
 | `strip-ech=on` | 关闭 | 删除节点的 `tls.ech`，默认保留 |
+| `mark=RES+IPLC` | 无 | 指定需要独立生成地区策略组的特殊标记，多个标记使用 `+` 连接 |
 
 `autotype=smart` 需要实际运行的 sing-box 内核支持 `smart` 出站类型。
 
 `smart=on` 则用于生成供外部 [sing-box-smart](https://github.com/Oterea/sing-box-smart) 控制的 selector 策略组。
 
 两个参数相互独立，可以分别使用，也可以同时使用。
+
+`mark` 用于识别节点名称中已经存在的特殊标记，并生成对应的特殊地区组。脚本不内置任何特殊标记，不传 `mark` 时只生成基础地区组。
 
 原来的 `manual` 参数已取消，真实节点直接平铺到主代理组和各业务策略组中。
 
@@ -74,11 +76,56 @@
 | --- | --- | --- |
 | `<机场> AUTO` | urltest / smart | 该机场的地区组或真实节点 |
 | `<机场> SMART` | selector | 该机场的所有真实节点，仅在 `smart=on` 时生成 |
-| 地区组 | urltest / smart | 对应地区的真实节点 |
+| 基础地区组 | urltest / smart | 对应机场和地区的全部真实节点，包括特殊标记节点 |
+| 特殊地区组 | urltest / smart | 对应机场和地区中具有指定标记的真实节点，仅在配置 `mark` 且存在对应节点时生成 |
 
 各业务策略组共享已有的机场和地区策略组，不会为每个业务重复生成自动选择组。
 
 不再生成独立的 MANUAL 策略组。
+
+### 地区识别与特殊标记
+
+脚本根据 Sub-Store 中的订阅关系确定节点所属机场，使用与 `rename.js` 一致的国家和地区对照表识别节点所属地区。
+
+地区识别支持中文名称、英文全称、英文缩写和国旗，不依赖固定的节点名称格式、机场名称位置或节点编号。
+
+脚本根据明确的机场和地区归属建立策略组成员列表，不再通过删除节点编号提取地区名称，也不再使用地区名称的模糊包含匹配确定成员。
+
+无法可靠识别地区的节点仍然保留为真实节点，但不强行归入地区策略组。
+
+通过 `mark` 参数可以额外生成特殊地区组，例如：
+
+```text
+mark=RES+IPLC
+```
+
+生成的地区策略组示例：
+
+```text
+naixi 🇺🇸 United States
+naixi 🇺🇸 United States RES
+naixi 🇺🇸 United States IPLC
+naixi 🇯🇵 Japan
+naixi 🇯🇵 Japan RES
+naixi 🇸🇬 Singapore
+```
+
+分组规则：
+
+- 基础地区组包含对应机场和地区的全部节点，包括特殊标记节点；
+- 特殊地区组仅包含对应机场、地区和特殊标记的节点；
+- 同一个真实节点可以同时被基础地区组和特殊地区组引用；
+- 即使某个地区只有特殊标记节点，也会生成基础地区组；
+- 不生成没有对应节点的特殊地区组；
+- 不生成跨地区的机场级特殊标记聚合组。
+
+地区策略组名称统一使用订阅名称、国旗和地区英文全称，特殊地区组在此基础上附加对应标记。
+
+同一地区的基础地区组排在前面，特殊地区组紧随其后，并按照 `mark` 参数中的标记顺序排列。
+
+特殊标记仅用于节点名称识别和策略组生成，不代表脚本已经验证节点的实际网络属性。
+
+详细识别机制及特殊标记使用说明见：[scripts/README.md](../../scripts/README.md)。
 
 ### 策略组成员
 
@@ -88,12 +135,15 @@
 | `direct` | — | ✓ |
 | 各机场 AUTO | ✓ | ✓ |
 | 各机场 SMART（可选） | ✓ | ✓ |
-| 各地区组 | ✓ | ✓ |
+| 各基础地区组 | ✓ | ✓ |
+| 各特殊地区组（可选） | ✓ | ✓ |
 | 所有真实节点 | ✓ | ✓ |
 
 各业务策略组默认跟随 `proxy`，也可以独立选择机场、地区、真实节点或直连。
 
 AI 策略组不再限制节点所属地区。
+
+地区策略组按机场和地区组织，同一地区的基础地区组与特殊地区组连续排列。
 
 真实节点保留订阅返回的排列顺序，不额外进行机场排序。
 
@@ -109,11 +159,12 @@ AI 策略组不再限制节点所属地区。
 }
 ```
 
-`outbounds: []` 表示该 selector 的成员由 `sing-box-col.js` 自动填充。
+`outbounds: []` 表示该 selector 的成员由 `sing-box.js` 自动填充。
 
 脚本负责：
 
 - 生成机场 AUTO、SMART 和地区策略组；
+- 根据 `mark` 参数生成特殊地区策略组；
 - 收集所有动态策略组及真实节点的 tag；
 - 填充模板中成员为空数组的 selector；
 - 默认设置 `interrupt_exist_connections: true`；
@@ -167,7 +218,7 @@ AI 策略组不再限制节点所属地区。
 
 前提是当前规则集来源提供对应的规则集。
 
-完成以上配置后，`sing-box-col.js` 会自动填充 Netflix 策略组的成员，不需要修改脚本。
+完成以上配置后，`sing-box.js` 会自动填充 Netflix 策略组的成员，不需要修改脚本。
 
 ## DNS 和路由
 
@@ -260,7 +311,7 @@ Mixed 入站、HTTP Client、detour 与域名解析的详细流程见：[outboun
 
 使用 `momo-core-tmpl.json`，并在 Momo 中开启“仅核心”。网络接管由 sing-box 负责：
 
-- TUN 地址：`172.31.0.1/30`；
+- TUN 地址：`172.16.255.1/30`；
 - TUN 接口名：`momo`；
 - `auto_route: true`；
 - `auto_redirect: true`；
@@ -280,9 +331,10 @@ kmod-nft-queue
 
 `bypass` 和 Momo 仅核心模式的内核要求见根目录 README 的 FAQ。
 
+
 ## 运行前检查
 
-模板中的空 selector 只是占位定义，必须经过 `sing-box-col.js` 填充后才能运行。
+模板中的空 selector 只是占位定义，必须经过 `sing-box.js` 填充后才能运行。
 
 生成最终配置后，建议先执行：
 
@@ -297,7 +349,7 @@ sing-box check -c config.json
 - `momo-tmpl.json`
 - `momo-core-tmpl.json`
 
-以上模板需要与新版 `sing-box-col.js` 配套使用。
+以上模板需要与新版 `sing-box.js` 配套使用。
 
 旧版本模板仍保留在 `templates/sing-box-1.11/`、`1.12/` 和 `1.13/`，但不再同步本次策略组架构调整。
 
