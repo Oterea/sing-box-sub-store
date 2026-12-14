@@ -1,0 +1,429 @@
+{
+  // ══════════════════════════════════════════════════════════════
+  //  这是 universal-tmpl.json 的教学副本
+  //  配置内容与 Universal 模板保持一致，主要用于解释配置原理。
+  //
+  //  【核心概念】每条规则 = 「如果…就…」
+  //      如果 = 条件字段（rule_set / clash_mode / match_response …），可以没有
+  //      就   = action，每条都有（不写默认是 route）
+  // ══════════════════════════════════════════════════════════════
+
+  "log": {
+    "disabled": false,
+    "level": "warn",
+    "timestamp": true
+  },
+  "experimental": {
+    "cache_file": {
+      "enabled": true,
+      "store_dns": true
+    },
+    // clash_api = Clash 兼容的 REST API
+    //   external_controller  监听地址。SFM 界面靠它读状态（是否已启动、
+    //                        节点分组、连接列表），zashboard 也连它。
+    //                        文档：留空则整个 Clash API 关闭。
+    //   default_mode         文档原话「本身没有直接作用」，只是给配置里
+    //                        那些 clash_mode 规则提供初始值。
+    //
+    // 这里【没有】external_ui 三件套 —— 见下面 services 处的说明。
+    "clash_api": {
+      "external_controller": "0.0.0.0:9695",
+      "default_mode": "Rule"
+    }
+  },
+  // ══════════════════════════════════════════════════════════════
+  //  services —— 配置的第三类顶层组件
+  //     inbounds  流量从哪进来
+  //     outbounds 流量从哪出去
+  //     services  跟代理无关、但要跑起来的后台服务
+  //
+  //  这里开了【两个】api 服务，各托管一个网页面板：
+  //     9696  zashboard
+  //     9697  官方 sing-box dashboard
+  //
+  //  ⚠️ 为什么不用 clash_api 的 external_ui 托管面板（那样只要一个端口）：
+  //
+  //     clash_api 那段下载代码有 bug（v1.14.0-beta.17 实测）：
+  //       · server.go:173       先【同步】下载完外部 UI，才 net.Listen 开端口
+  //       · server_resources.go:57  httpClient 只设了 TLSHandshakeTimeout，
+  //                             没有整体超时
+  //       · 实测：24KB 文件 4 秒下完；6~9MB 的面板永远下不完
+  //     后果：clash_api 端口一直不监听 → SFM 界面显示「未启动」、没有
+  //     「组」标签，但隧道其实在正常跑（能上网）。
+  //
+  //     services 的 api 走 1.14 新的 http_client 机制：先开端口、后台
+  //     下载，下载慢不影响启动。所以面板改挂这里。
+  //
+  //  注意这是两套【不同协议】：
+  //     clash_api     Clash REST API  ← zashboard 使用
+  //     services api  gRPC            ← 官方 dashboard 使用
+  //  把 zashboard 挂在 api 服务上只是借它当静态文件服务器；zashboard
+  //  加载后仍要自己去连 clash_api（9695）。可用 URL 参数预设后端：
+  //     http://<ip>:9696/dashboard/#/setup?hostname=<ip>&port=9695
+  //
+  //  ⚠️ listen 是 0.0.0.0 且 clash_api 没设 secret ——
+  //     能访问该端口的设备可以切换节点、查看连接记录。
+  //     不应将未设置认证的 Clash API 暴露到不可信网络。
+  // ══════════════════════════════════════════════════════════════
+  "services": [
+    {
+      "type": "api",
+      "listen": "0.0.0.0",
+      "listen_port": 9696,
+      "secret": "singbox",
+      "dashboard": {
+        "enabled": true,
+        "path": "zashboard",
+        "download_url": "https://gh-proxy.com/https://github.com/Zephyruso/zashboard/archive/refs/heads/gh-pages.zip",
+        "http_client": "default",
+        "update_interval": "1d"
+      }
+    },
+    {
+      "type": "api",
+      "listen": "0.0.0.0",
+      "listen_port": 9697,
+      "secret": "singbox",
+      "dashboard": {
+        "enabled": true,
+        "path": "dashboard",
+        "download_url": "https://gh-proxy.com/https://github.com/SagerNet/sing-box-dashboard/archive/refs/heads/gh-pages.zip",
+        "http_client": "default",
+        "update_interval": "1d"
+      }
+    }
+  ],
+  "http_clients": [
+    // 这里只显式指定名称和直连出站，其余使用默认值：
+    //   engine=go, version=2(HTTP/2), 无 TLS 覆盖
+    //   domain_resolver 继承 route.default_domain_resolver
+    //
+    // 叫 default 是因为它的角色就是默认客户端：route.default_http_client
+    // 指向它，任何使用默认 http_client 的组件（规则集、面板下载…）
+    // 都通过这里指定的 direct 出站下载。
+    { "tag": "default", "detour": "direct" }
+  ],
+  "dns": {
+    // dns-hosts 只负责找到 DoH 服务器自身的 IP，不负责解析普通网站。
+    "servers": [
+      { "tag": "dns-hosts", "type": "hosts", "predefined": {
+        "dns.alidns.com": ["223.5.5.5", "223.6.6.6"],
+        "doh.pub": ["1.12.12.21", "120.53.53.53"],
+        "dns.google": ["8.8.8.8", "8.8.4.4"]
+      } },
+      { "tag": "dns-ali", "type": "https", "server": "dns.alidns.com", "domain_resolver": "dns-hosts" },
+      { "tag": "dns-pub", "type": "https", "server": "doh.pub", "domain_resolver": "dns-hosts" },
+      { "tag": "dns-google", "type": "https", "server": "dns.google", "domain_resolver": "dns-hosts", "detour": "proxy" }
+    ],
+    // 从上往下匹配。evaluate 会先查询并保存答案，不立即结束；
+    // 后面的 respond 会返回先完成的国内 DNS 结果。
+    "rules": [
+      { "query_type": ["HTTPS", "SVCB"], "action": "predefined", "rcode": "NOERROR" },
+      { "clash_mode": "Direct", "action": "route", "server": "dns-ali" },
+      { "clash_mode": "Global", "action": "route", "server": "dns-google" },
+      { "rule_set": "geosite/category-ads-all", "action": "predefined" },
+      // 普通规则下的国内域名：所有查询类型都由阿里和腾讯同时查询，先返回成功响应者。
+      // Direct 模式已在上面直接使用 dns-ali，不进入竞速。
+      // 不限制 query_type，使 TXT、MX、CNAME 等非地址查询也能竞速。
+      { "rule_set": "geosite/cn",
+        "action": "evaluate", "server": "dns-ali",
+        "tag": "dns-ali-response", "timeout": "3s" },
+      { "rule_set": "geosite/cn",
+        "action": "evaluate", "server": "dns-pub",
+        "tag": "dns-pub-response", "timeout": "3s" },
+      { "rule_set": "geosite/cn",
+        "match_response": "dns-ali-response", "response_rcode": "NOERROR",
+        "action": "respond", "race": true },
+      { "rule_set": "geosite/cn",
+        "match_response": "dns-pub-response", "response_rcode": "NOERROR",
+        "action": "respond", "race": true },
+      { "rule_set": "geosite/geolocation-!cn", "action": "route", "server": "dns-google" },
+      // 未收录域名：通过代理查询 Google，并附带配置指定的 IPv4 /24 网段。
+      // client_subnet 是固定配置，不会自动跟随当前公网 IP 变化。
+      { "query_type": "A", "action": "evaluate", "server": "dns-google",
+        "client_subnet": "223.65.16.0/24", "timeout": "2s" },
+      { "match_response": true, "rule_set": "geoip/cn", "action": "route", "server": "dns-ali" },
+      { "match_response": true, "action": "respond" }
+    ],
+    "final": "dns-google",
+    "optimistic": true,
+    "strategy": "ipv4_only",
+    "reverse_mapping": true
+  },
+  "inbounds": [
+    {
+      "tag": "tun-in",
+      "type": "tun",
+      "address": ["172.16.255.1/30"],
+      // Linux 使用 auto_redirect + 默认 dns_mode: "hijack" 时，DNS 的自动处理流程：
+      //
+      //   设备 DNS 请求
+      //       ↓
+      //   auto_redirect 自动重定向到 dns_address
+      //       ↓
+      //   sing-box 将该地址识别为 hijack-dns
+      //       ↓
+      //   进入上面的 DNS 模块（dns.rules 再选择具体的上游 DNS）
+      //
+      // 这部分由 TUN/auto_redirect 自动完成，不依赖 route.rules 中
+      // 的 port: 53 规则才能接管。
+      //
+      // 三种情况要区分：
+      //   1. tun-in + auto_redirect：端口 53 由内核自动重定向，
+      //      不需要额外的 port: 53 hijack-dns 规则。
+      //   2. tun-in + 没有 auto_redirect：端口 53 只是进入 TUN，
+      //      需要 route.rules 用 hijack-dns 交给 DNS 模块。
+      //   3. mixed-in：请求通过 SOCKS/HTTP 代理入口进入，
+      //      没有经过 TUN 的 auto_redirect，也需要 hijack-dns 规则。
+      //
+      // 因此下面的 route hijack-dns 规则主要服务于第 2、3 种情况；
+      // Universal 模板没有启用 auto_redirect，所以保留这条规则。
+      //
+      // 未显式设置 dns_address 时，sing-box 会使用 address 中第一个
+      // IPv4/IPv6 地址的下一个地址作为内部 DNS 接收地址，并自动按
+      // hijack-dns 处理。显式设置 dns_address 后，则应配置对应的
+      // hijack-dns route 规则。
+      // 【不设 mtu】让内核按平台自己选：
+      //   Network Extension (SFM/SFI) → 4064
+      //   Android                     → 9000
+      //   命令行 / 桌面                → 65535
+      //
+      // 原先这里写的 9000 是【安卓的默认值】，抄到 macOS 上
+      // 正好绕过了内核的这个保护。
+      "auto_route": true,
+      "strict_route": false,
+      "platform": {
+        "http_proxy": { "enabled": true, "server": "127.0.0.1", "server_port": 7890 }
+      }
+    },
+    {
+      "tag": "mixed-in",
+      "type": "mixed",
+      "listen": "127.0.0.1",
+      "listen_port": 7890
+    }
+  ],
+  "route": {
+    "default_domain_resolver": { "server": "dns-ali" },
+    // outbounds 中支持拨号字段的出站可以指定 domain_resolver。
+    // 未单独指定时，可以使用 route.default_domain_resolver。
+    // 一旦设置了 detour，拨号由指定的上游出站负责。
+    "default_http_client": "default",
+    "auto_detect_interface": true,
+    "final": "proxy",
+    // ────────────────────────────────────────────────────────────
+    //  route.rules 和 dns.rules 是【两套独立的规则】
+    //    dns.rules   决定「域名交给哪台 DNS 查」
+    //    route.rules 决定「连接从哪个出口走」
+    //
+    //  route 里的 action 和 dns 里的不是同一套：
+    //    route         就交给某个出站        → 结束
+    //    reject        就掐断这个连接        → 结束
+    //    sniff         就嗅探这是什么协议     → 不结束，继续往下
+    //    hijack-dns    就把 DNS 请求截下来自己处理
+    //    resolve       就把域名解析成 IP      → 不结束
+    //    bypass        在 Linux + auto_redirect 的预匹配阶段，
+    //                  让连接从内核层面绕过 sing-box
+    //    route-options 就只设选项不选出口      → 不结束
+    //
+    //  bypass 不是普通的 direct：它的特殊作用只发生在
+    //  auto_redirect 的预匹配阶段。命中后，内核保存该连接的绕过状态，
+    //  后续数据包不再被 auto_redirect 送入 sing-box。
+    //  如果 bypass 写了 outbound，但运行在其他场景，行为等同于 route；
+    //  不写 outbound 时则只适用于 auto_redirect 的预匹配。
+    //
+    //  Universal 不使用 bypass，Linux 和 Momo 仅核心模式使用。
+    // ────────────────────────────────────────────────────────────
+    "rules": [
+      // 没有「如果」→ 所有连接都嗅探一下，看是 HTTP 还是 TLS 还是别的
+      // sniff 不结束，继续往下匹配
+      { "action": "sniff" },
+      // 如果是 DNS 请求 → 就截下来交给上面的 dns 模块处理。
+      // 对 tun-in + auto_redirect 的端口 53 流量，这一步通常已经由
+      // TUN 的内核自动重定向完成；这里保留 route 规则是为了覆盖：
+      //   - 没有 auto_redirect 的 tun-in
+      //   - 通过 mixed-in 进入的手动代理请求
+      //
+      //   两个条件并联（mode: "or"，任一满足即可），各自补对方的盲区：
+      //     port 53      抓「嗅探没认出来的」DNS 请求
+      //     protocol dns 抓「不在 53 端口上的」DNS 请求
+      //
+      //   protocol 依赖上一条 sniff 的结果，
+      //   所以 sniff 必须排在它前面。
+      {
+        "type": "logical",
+        "mode": "or",
+        "rules": [
+          { "port": 53 },
+          { "protocol": "dns" }
+        ],
+        "action": "hijack-dns"
+      },
+      // 私有地址（局域网、回环等）不经过代理，避免访问软路由和局域网设备异常
+      { "ip_is_private": true, "action": "route", "outbound": "direct" },
+      // 未被前面的规则处理的 DoT、常见 QUIC 端口、STUN 和已识别的 QUIC
+      // 始终拒绝，不受后面的 Direct / Global 模式规则影响。
+      // 如果满足以下【任意一条】→ 就掐断
+      //   logical + mode:or = 「或」，子条件命中一个就算命中
+      {
+        "type": "logical",
+        "mode": "or",
+        "rules": [
+          { "port": 853 },                    // DoT 端口
+          { "network": "udp", "port": 443 },  // 常见 QUIC / HTTP3 端口
+          { "protocol": ["stun", "quic"] }    // STUN 或已识别的 QUIC
+        ],
+        "action": "reject",
+        "method": "default",
+        //  no_drop: true —— 文档：不启用时，30 秒内触发超过 50 次，
+        //  method 会被【临时改成 drop】（静默丢弃）。
+        //
+        //  那会出问题：浏览器在地址栏打字搜索时，每敲一个字就发一次
+        //  搜索建议请求，几秒就把 50 次配额烧光 → 规则转为静默丢弃
+        //  → 浏览器收不到「端口不可达」，只能干等 QUIC 握手超时才
+        //  回落 TCP → 表现为搜索一直转圈，过 30 秒窗口重置后又好了。
+        //
+        //  设为 true 后不会因为触发频率过高而自动切换为 drop。
+        "no_drop": true
+      },
+
+      // 如果模式切成「直连」→ 就走直连出口
+      { "clash_mode": "Direct", "action": "route", "outbound": "direct" },
+      // 如果模式切成「全局」→ 就走主代理出口
+      // Global 模式不再继续匹配下面的业务分流规则。
+      { "clash_mode": "Global", "action": "route", "outbound": "proxy" },
+
+      // 如果是私有域名 → 就走直连
+      // 私有 IP 已由上面的 ip_is_private 规则处理，
+      // 不再额外引入 geoip/private 规则集。
+      { "rule_set": "geosite/private", "action": "route", "outbound": "direct" },
+
+      // ──────────────────────────────────────────────────────────
+      // 独立业务分流
+      //
+      // 所有业务策略组默认跟随 proxy，也可以单独选择直连、
+      // 机场 AUTO、SMART、地区策略组或任意真实节点。
+      //
+      // 这些规则集不是互斥的，匹配顺序非常重要：
+      //
+      //   YouTube → Google → AI → GitHub → Telegram
+      //
+      // geosite/google 包含部分 YouTube 域名，所以 YouTube 必须在 Google 前面。
+      //
+      // Google 的部分 AI 服务同时属于 category-ai-!cn，
+      // 因此 Google 排在 AI 前面，让 Gemini、Antigravity 等
+      // 命中 Google 规则集的流量由 Google 策略组管理。
+      //
+      // AI 处理剩余命中 AI 规则集的服务，例如 ChatGPT、Claude 等。
+      // AI 策略组不再排除任何地区或代理节点。
+      // ──────────────────────────────────────────────────────────
+      { "rule_set": "geosite/youtube", "action": "route", "outbound": "YouTube" },
+      { "rule_set": "geosite/google", "action": "route", "outbound": "Google" },
+      { "rule_set": "geosite/category-ai-!cn", "action": "route", "outbound": "AI" },
+      { "rule_set": "geosite/github", "action": "route", "outbound": "GitHub" },
+      { "rule_set": "geosite/telegram", "action": "route", "outbound": "Telegram" },
+
+      // 国内域名直接连接，不额外创建 CN 策略组。
+      { "rule_set": "geosite/cn", "action": "route", "outbound": "direct" },
+
+      // 其他已收录的国外域名 → 跟随主代理策略。
+      // 必须放在具体业务规则之后，避免提前匹配。
+      { "rule_set": "geosite/geolocation-!cn", "action": "route", "outbound": "proxy" },
+
+      // mixed-in 可以直接收到以域名为目标的代理请求。
+      // 如果前面的域名规则均未命中，则先解析域名，再继续匹配 IP 规则。
+      // resolve 不会结束路由匹配。
+      { "inbound": "mixed-in", "action": "resolve" },
+
+      // Telegram 的 IP 规则与域名规则共用同一个 Telegram 策略组。
+      { "rule_set": "geoip/telegram", "action": "route", "outbound": "Telegram" },
+
+      // 国内 IP 直连。
+      // 域名规则和 IP 规则分开，优先根据域名确定流量归属。
+      { "rule_set": "geoip/cn", "action": "route", "outbound": "direct" }
+
+      // 以上都没命中 → 使用 route.final 的 proxy 兜底。
+    ],
+    // ── 规则集：上面 rule_set 引用的名单文件，启动时从网上下载 ──
+    //
+    //  1.14 起 tag 可以是数组，url 里的 {tag} 会被每个 tag 逐个替换，
+    //  展开成多个独立的规则集。目前使用 11 个规则集。
+    //
+    //  注意 tag 里的 "geosite/" "geoip/" 前缀，它一举两得：
+    //    ① 它同时是 URL 路径的一部分 —— {tag} 替换后正好拼出
+    //       .../geo/geosite/cn.srs
+    //    ② tag 在全局必须唯一，而 geosite 和 geoip 下有同名文件
+    //       （例如 cn / telegram），靠前缀区分开
+    //
+    //  所以前缀【不能】简单地挪到 url 里去写成两条 —— 那样展开后会出现两个
+    //  都叫 "cn" 的规则集，启动直接报 duplicate rule-set tag。
+    //
+    //  引用时使用完整名称，例如 "geosite/cn" 或 "geoip/cn"。
+    "rule_set": [
+      {
+        "type": "remote",
+        "format": "binary",
+        "url": "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/{tag}.srs",
+        "tag": [
+          "geosite/category-ads-all", "geosite/category-ai-!cn", "geosite/cn",
+          "geosite/geolocation-!cn",  "geosite/github",          "geosite/google",
+          "geosite/private",          "geosite/telegram",        "geosite/youtube",
+          "geoip/cn",                 "geoip/telegram"
+        ]
+      }
+    ]
+  },
+  // ══════════════════════════════════════════════════════════════
+  //  outbounds —— 出站与策略组
+  //
+  //  模板只声明主代理组和业务策略组，不在模板中写入具体代理节点。
+  //
+  //  outbounds: [] 是模板与 sing-box-col.js 之间的约定：
+  //  脚本识别成员为空数组的 selector，并自动填充成员。
+  //
+  //  脚本负责生成以下共享成员：
+  //    ① 各机场 AUTO
+  //    ② 各机场 SMART（smart=on 时生成）
+  //    ③ 各机场地区策略组
+  //    ④ 所有真实代理节点
+  //
+  //  proxy 的成员：
+  //    AUTO + SMART + 地区策略组 + 真实节点
+  //
+  //  业务策略组的成员：
+  //    proxy + direct + AUTO + SMART + 地区策略组 + 真实节点
+  //
+  //  业务组默认选择第一个成员 proxy（没有已保存的选择时），
+  //  也可以独立选择其他机场、地区、节点或直连。
+  //
+  //  不再生成 MANUAL 策略组，真实节点直接平铺到
+  //  proxy 和各业务组中，减少手动选择的嵌套层级。
+  //
+  //  AUTO、SMART、地区组由各业务组共享，不会为每个业务
+  //  重复创建自动测速组。
+  //
+  //  interrupt_exist_connections 由脚本统一填充，默认 true。
+  //  如果模板显式设置了 false，则脚本保留该值。
+  //
+  //  已经声明非空 outbounds 的自定义 selector 不会被重新填充成员。
+  //
+  //  以后新增业务分流，只需修改模板中的：
+  //    ① outbounds
+  //    ② route.rules
+  //    ③ route.rule_set（需要引入新规则集时）
+  //  不需要修改 sing-box-col.js。
+  //
+  //  注意：这里的空数组只是模板占位，不是最终运行配置。
+  //  必须经过 col 脚本处理后才能交给 sing-box 内核运行。
+  // ══════════════════════════════════════════════════════════════
+  "outbounds": [
+    { "tag": "direct", "type": "direct", "domain_resolver": "dns-ali" },
+
+    { "tag": "proxy", "type": "selector", "outbounds": [] },
+    { "tag": "YouTube", "type": "selector", "outbounds": [] },
+    { "tag": "Google", "type": "selector", "outbounds": [] },
+    { "tag": "AI", "type": "selector", "outbounds": [] },
+    { "tag": "GitHub", "type": "selector", "outbounds": [] },
+    { "tag": "Telegram", "type": "selector", "outbounds": [] }
+  ]
+}
