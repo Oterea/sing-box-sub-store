@@ -1,5 +1,5 @@
 
-# sing-box 1.14 模板
+# sing-box 1.15 模板
 
 这些模板需要配合 [`scripts/sing-box-col.js`](../../scripts/sing-box-col.js) 使用。
 
