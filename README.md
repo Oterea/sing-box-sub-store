@@ -1,4 +1,3 @@
-
 # sing-box-sub-store
 
 ![策略组面板预览 Zashboard](https://github.com/user-attachments/assets/2978b342-4677-4089-8e2a-217bc8d8c6d1)
@@ -25,6 +24,7 @@
 - 支持单机场和多机场组合订阅；
 - 支持 YouTube、Google、AI、GitHub、Telegram 独立业务分流；
 - 支持按机场、地区自动选择节点，也可直接手动选择具体节点；
+- 支持通过自定义特殊标记生成地区级策略组；
 - 提供 universal、Linux、Momo 等运行环境模板；
 - 可选接入 [sing-box-smart](https://github.com/Oterea/sing-box-smart) 面板进行节点检测和选择。
 
@@ -51,12 +51,12 @@ rename.js：统一节点名称
   ↓
 Sub-Store：生成处理后的订阅
   ↓
-sing-box-col.js：生成策略组并填充模板
+sing-box.js：生成策略组并填充模板
   ↓
 最终 sing-box 配置
 ```
 
-`rename.js` 负责节点名称，`sing-box-col.js` 负责读取订阅、生成机场和地区策略组，并填充模板中的主代理组和业务策略组。两个脚本不直接调用，通过订阅名称关联。
+`rename.js` 负责节点名称，`sing-box.js` 负责读取订阅、生成机场和地区策略组，并填充模板中的主代理组和业务策略组。两个脚本不直接调用，通过订阅名称关联。地区识别不再依赖固定的节点名称格式或末尾编号。
 
 模板负责定义业务策略组、路由规则和规则集，脚本负责动态生成策略组成员。
 
@@ -86,47 +86,48 @@ https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/rename.
 
 在 Sub-Store 的“文件”中选择“本地”内容，然后复制下面任意一个模板地址：
 
-| 使用场景 | 模板地址 |
-| --- | --- |
-| iPhone、macOS 等官方客户端 | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.14/universal-tmpl.json` |
-| Linux 独立运行 | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.14/linux-tmpl.json` |
-| Momo 普通模式 | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.14/momo-tmpl.json` |
-| Momo 仅核心模式 | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.14/momo-core-tmpl.json` |
+| 使用场景                   | 模板地址                                                     |
+| -------------------------- | ------------------------------------------------------------ |
+| iPhone、macOS 等官方客户端 | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/universal-tmpl.json` |
+| Linux 独立运行             | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/linux-tmpl.json` |
+| Momo 普通模式              | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/momo-tmpl.json` |
+| Momo 仅核心模式            | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/momo-core-tmpl.json` |
 
 然后给这个文件添加脚本操作：
 
 ```text
-https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box-col.js#name=你的订阅名称
+https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box.js#name=你的订阅名称
 ```
 
 组合订阅使用：
 
 ```text
-https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box-col.js#name=你的组合订阅名称&type=col
+https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box.js#name=你的组合订阅名称&type=col
 ```
 
 脚本参数：
 
-| 参数 | 是否必需 | 作用 |
-| --- | --- | --- |
-| `name=xxx` | 是 | Sub-Store 中的订阅名称 |
-| `type=col` | 组合订阅时需要 | 按组合订阅生成多机场策略组 |
-| `autointerval=30s` | 可选 | 设置 AUTO 和地区组的测速间隔，不传则使用内核默认值 |
-| `auto=region\|node` | 默认 `region` | `<机场> AUTO` 使用地区组或真实节点作为成员 |
-| `autotype=urltest\|smart` | 默认 `urltest` | 设置 AUTO 和地区组的自动选择类型，使用 `smart` 需要内核支持 |
-| `smart=on` | 可选 | 生成 `<机场> SMART` 节点选择组，默认不生成 |
-| `strip-ech=on` | 可选 | 删除节点中的 `tls.ech`，默认保留 |
+| 参数                      | 是否必需       | 作用                                                         |
+| ------------------------- | -------------- | ------------------------------------------------------------ |
+| `name=xxx`                | 是             | Sub-Store 中的订阅名称                                       |
+| `type=col`                | 组合订阅时需要 | 按组合订阅生成多机场策略组                                   |
+| `autointerval=30s`        | 可选           | 设置 AUTO 和地区组的测速间隔，不传则使用内核默认值           |
+| `auto=region\|node`       | 默认 `region`  | `<机场> AUTO` 使用地区组或真实节点作为成员                   |
+| `autotype=urltest\|smart` | 默认 `urltest` | 设置 AUTO 和地区组的自动选择类型，使用 `smart` 需要内核支持  |
+| `smart=on`                | 可选           | 生成 `<机场> SMART` 节点选择组，默认不生成                   |
+| `strip-ech=on`            | 可选           | 删除节点中的 `tls.ech`，默认保留                             |
+| `mark=RES+IPLC`           | 可选           | 指定需要生成独立地区策略组的特殊标记，使用 `+` 分隔，默认不生成特殊标记组 |
 
 使用支持 `smart` 出站类型的 sing-box 内核时，可以通过以下参数将 AUTO 和地区组的类型由 `urltest` 改为 `smart`：
 
 ```text
-https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box-col.js#name=你的订阅名称&autotype=smart
+https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box.js#name=你的订阅名称&autotype=smart
 ```
 
 使用 [sing-box-smart](https://github.com/Oterea/sing-box-smart) 时，将脚本参数改为：
 
 ```text
-https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box-col.js#name=你的订阅名称&smart=on
+https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box.js#name=你的订阅名称&smart=on
 ```
 
 `autotype=smart` 和 `smart=on` 是两个独立的参数，前者使用内核的 smart 出站类型，后者生成供外部程序控制的 selector 策略组。
@@ -134,7 +135,13 @@ https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-bo
 如果节点带 ECH，且当前 DNS 规则不允许获取 HTTPS/SVCB 记录，可使用：
 
 ```text
-https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box-col.js#name=你的订阅名称&strip-ech=on
+https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box.js#name=你的订阅名称&strip-ech=on
+```
+
+如果需要将重命名后节点名称中的 `RES`、`IPLC` 等特殊标记单独成组，可使用：
+
+```text
+https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-box.js#name=你的订阅名称&mark=RES+IPLC
 ```
 
 ## 生成的策略组
@@ -143,14 +150,14 @@ https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-bo
 
 模板默认声明以下策略组：
 
-| 策略组 | 作用 | 默认选择 |
-| --- | --- | --- |
-| `proxy` | 主代理选择组 | 第一个成员 |
-| `YouTube` | YouTube 业务分流 | `proxy` |
-| `Google` | Google 业务分流，包括命中 Google 规则集的 Gemini、Antigravity 等服务 | `proxy` |
-| `AI` | 未被前置业务规则匹配的 AI 服务 | `proxy` |
-| `GitHub` | GitHub 业务分流 | `proxy` |
-| `Telegram` | Telegram 域名及 IP 分流 | `proxy` |
+| 策略组     | 作用                                                         | 默认选择   |
+| ---------- | ------------------------------------------------------------ | ---------- |
+| `proxy`    | 主代理选择组                                                 | 第一个成员 |
+| `YouTube`  | YouTube 业务分流                                             | `proxy`    |
+| `Google`   | Google 业务分流，包括命中 Google 规则集的 Gemini、Antigravity 等服务 | `proxy`    |
+| `AI`       | 未被前置业务规则匹配的 AI 服务                               | `proxy`    |
+| `GitHub`   | GitHub 业务分流                                              | `proxy`    |
+| `Telegram` | Telegram 域名及 IP 分流                                      | `proxy`    |
 
 以上默认选择适用于没有已保存选择记录的情况。
 
@@ -164,9 +171,14 @@ AI 策略组不限制节点所属地区，用户可以自行选择任意节点�
 
 脚本根据订阅内容动态生成：
 
-- `<机场> AUTO`：机场内自动选择组，默认使用地区组作为成员，传入 `auto=node` 后直接使用该机场的真实节点；
+- `<机场> AUTO`：机场内自动选择组，默认使用地区组作为成员，并直接包含无法识别地区的真实节点，传入 `auto=node` 后直接使用该机场的真实节点；
 - `<机场> SMART`：仅在传入 `smart=on` 时生成，包含该机场的所有真实节点，供 [sing-box-smart](https://github.com/Oterea/sing-box-smart) 使用；
-- 地区组：按机场和地区生成的自动选择组，包含对应地区的真实节点。
+- 地区组：按机场和地区生成的自动选择组，包含对应地区的全部真实节点，包括特殊标记节点；
+- 特殊地区组：仅在传入 `mark` 且存在对应节点时生成，包含同一机场、同一地区、具有对应标记的真实节点。
+
+机场归属由 Sub-Store 的订阅关系确定，地区通过国旗、中文名称、英文全称及地区缩写识别。地区和特殊标记分别识别，存在无法消除的歧义时保留真实节点，不强行生成地区组。
+
+地区组名称统一采用“订阅名称 + 国旗 + 英文全称”，特殊地区组在其后追加标记。同一机场内，地区按首次出现顺序排列，基础地区组在前，特殊地区组按 `mark` 参数顺序紧随其后。不生成机场级特殊标记聚合组。真实节点名称、编号和原始顺序保持不变。
 
 AUTO 和地区组默认使用 `urltest` 类型，也可以通过 `autotype=smart` 改为 `smart` 类型。
 
@@ -176,16 +188,16 @@ AUTO 和地区组默认使用 `urltest` 类型，也可以通过 `autotype=smart
 
 ### 策略组成员
 
-| 成员 | proxy | 业务策略组 |
-| --- | --- | --- |
-| `proxy` | — | ✓ |
-| `direct` | — | ✓ |
-| 各机场 AUTO | ✓ | ✓ |
-| 各机场 SMART（可选） | ✓ | ✓ |
-| 各地区组 | ✓ | ✓ |
-| 所有真实节点 | ✓ | ✓ |
+| 成员                 | proxy | 业务策略组 |
+| -------------------- | ----- | ---------- |
+| `proxy`              | —     | ✓          |
+| `direct`             | —     | ✓          |
+| 各机场 AUTO          | ✓     | ✓          |
+| 各机场 SMART（可选） | ✓     | ✓          |
+| 各地区组             | ✓     | ✓          |
+| 所有真实节点         | ✓     | ✓          |
 
-以两个机场为例：
+以两个机场为例（传入 `mark=RES`，且 B 机场存在美国 RES 节点）：
 
 ```text
 proxy
@@ -193,10 +205,11 @@ proxy
 ├── B AUTO
 ├── A SMART（可选）
 ├── B SMART（可选）
-├── 🇭🇰 A Hong Kong
-├── 🇸🇬 A Singapore
-├── 🇯🇵 B Japan
-├── 🇺🇸 B United States
+├── A 🇭🇰 Hong Kong
+├── A 🇸🇬 Singapore
+├── B 🇯🇵 Japan
+├── B 🇺🇸 United States
+├── B 🇺🇸 United States RES
 └── 所有真实节点
 
 YouTube / Google / AI / GitHub / Telegram
@@ -238,7 +251,7 @@ Google 排在 AI 前面，使同时命中 Google 和 AI 规则集的 Gemini、An
 
 ### 自定义业务策略组
 
-主代理组和业务策略组由 JSON 模板定义，`sing-box-col.js` 不再硬编码具体的业务组名称。
+主代理组和业务策略组由 JSON 模板定义，`sing-box.js` 不再硬编码具体的业务组名称。
 
 模板中成员为空数组的 selector 会由脚本自动填充。例如：
 
@@ -256,7 +269,7 @@ Google 排在 AI 前面，使同时命中 Google 和 AI 规则集的 Gemini、An
 - `route.rules`：添加业务分流规则；
 - `route.rule_set`：引入需要使用的规则集。
 
-不需要修改 `sing-box-col.js`。
+不需要修改 `sing-box.js`。
 
 模板中已包含成员的 selector 不会被重新填充成员。
 
@@ -264,30 +277,30 @@ Google 排在 AI 前面，使同时命中 Google 和 AI 规则集的 Gemini、An
 
 ## 模板选择
 
-| 模板 | 使用场景 | 接管方式 |
-| --- | --- | --- |
-| `sing-box-1.14/universal-tmpl.json` | iPhone、macOS 等 sing-box 客户端 | TUN，并提供本机 `mixed-in:7890` |
-| `sing-box-1.14/linux-tmpl.json` | Linux 独立运行 sing-box | `auto_route`、`auto_redirect` 和 `bypass` |
-| `sing-box-1.14/momo-tmpl.json` | Momo 普通代理模式 | 由 Momo 管理透明代理接管 |
-| `sing-box-1.14/momo-core-tmpl.json` | Momo 仅核心模式 | 由 sing-box 管理 TUN 和自动重定向 |
-| `sing-box-1.14/momo-old-tmpl.json` | 旧版 Momo 历史模板 | 不再维护，不兼容新版 col 脚本 |
-| `sing-box-1.14/annotated.json` | 阅读配置说明 | JSONC 注释版，不作为 Sub-Store 配置模板使用 |
+| 模板                                | 使用场景                         | 接管方式                                    |
+| ----------------------------------- | -------------------------------- | ------------------------------------------- |
+| `sing-box-1.15/universal-tmpl.json` | iPhone、macOS 等 sing-box 客户端 | TUN，并提供本机 `mixed-in:7890`             |
+| `sing-box-1.15/linux-tmpl.json`     | Linux 独立运行 sing-box          | `auto_route`、`auto_redirect` 和 `bypass`   |
+| `sing-box-1.15/momo-tmpl.json`      | Momo 普通代理模式                | 由 Momo 管理透明代理接管                    |
+| `sing-box-1.15/momo-core-tmpl.json` | Momo 仅核心模式                  | 由 sing-box 管理 TUN 和自动重定向           |
+| `sing-box-1.14/momo-old-tmpl.json`  | 旧版 Momo 历史模板               | 不再维护，不兼容新版 sing-box.js 脚本       |
+| `sing-box-1.14/annotated.json`      | 阅读配置说明                     | JSONC 注释版，不作为 Sub-Store 配置模板使用 |
 
-旧版本模板位于 `templates/sing-box-1.11/`、`1.12/` 和 `1.13/`。
+旧版本模板位于 `templates/sing-box-1.11/`、`1.12/`、`1.13/` 和 `1.14/`。
 
-当前版本的 `sing-box-col.js` 与新版 1.14 模板配套使用。旧模板未同步新的策略组定义，不应直接搭配新版脚本使用。
+当前版本的 `sing-box.js` 与新版 1.15 模板配套使用。旧模板未同步新的策略组定义，不应直接搭配新版脚本使用。
 
-模板中的空 selector 只是占位定义，需要经过 `sing-box-col.js` 填充后才能作为完整配置使用。
+模板中的空 selector 只是占位定义，需要经过 `sing-box.js` 填充后才能作为完整配置使用。
 
-1.14 模板的详细说明见：[templates/sing-box-1.14/README.md](templates/sing-box-1.14/README.md)。
+1.15 模板的详细说明见：[templates/sing-box-1.15/README.md](templates/sing-box-1.15/README.md)。
 
 ## 脚本
 
-| 文件 | 作用 |
-| --- | --- |
-| [rename.js](scripts/rename.js) | 统一节点名称和地区名称 |
-| [sing-box-col.js](scripts/sing-box-col.js) | 生成节点、策略组和最终配置 |
-| [push-info.js](scripts/push-info.js) | 查询机场流量并推送到 Bark |
+| 文件                                 | 作用                                   |
+| ------------------------------------ | -------------------------------------- |
+| [rename.js](scripts/rename.js)       | 统一节点名称和地区名称                 |
+| [sing-box.js](scripts/sing-box.js)   | 生成节点、策略组和最终配置             |
+| [push-info.js](scripts/push-info.js) | 查询机场流量并推送到 Bark              |
 | [node_info.js](scripts/node_info.js) | 旧的流量信息节点方案，不建议新配置使用 |
 
 详细说明见：[scripts/README.md](scripts/README.md)。
@@ -315,10 +328,10 @@ TUN 地址仅用于 sing-box 创建的虚拟网络接口，不是 LAN 网关、W
 
 如果遇到实际网络冲突，可以按以下顺序选择备用地址：
 
-| 优先级 | TUN 地址 | 所属网段 | 说明 |
-|---|---|---|---|
-| 默认 | `172.16.255.1/30` | `172.16.0.0/16` | 不在 Docker 官方默认地址池中 |
-| 备用 1 | `172.16.250.1/30` | `172.16.0.0/16` | 不在 Docker 官方默认地址池中 |
+| 优先级 | TUN 地址          | 所属网段        | 说明                                                         |
+| ------ | ----------------- | --------------- | ------------------------------------------------------------ |
+| 默认   | `172.16.255.1/30` | `172.16.0.0/16` | 不在 Docker 官方默认地址池中                                 |
+| 备用 1 | `172.16.250.1/30` | `172.16.0.0/16` | 不在 Docker 官方默认地址池中                                 |
 | 备用 2 | `172.31.255.1/30` | `172.31.0.0/16` | 位于 Docker 默认地址池末端，通常小规模部署不容易用到，但存在分配冲突的可能 |
 
 以上备用地址不是完全独立的地址规划。如果存在覆盖整个 `172.16.0.0/12` 的 VPN 或企业网络路由，三个地址都可能受到影响。
@@ -327,10 +340,10 @@ TUN 地址仅用于 sing-box 创建的虚拟网络接口，不是 LAN 网关、W
 
 RFC 1918 规定的私有 IPv4 地址范围：
 
-| 地址范围 | CIDR |
-|---|---|
-| `10.0.0.0 - 10.255.255.255` | `10.0.0.0/8` |
-| `172.16.0.0 - 172.31.255.255` | `172.16.0.0/12` |
+| 地址范围                        | CIDR             |
+| ------------------------------- | ---------------- |
+| `10.0.0.0 - 10.255.255.255`     | `10.0.0.0/8`     |
+| `172.16.0.0 - 172.31.255.255`   | `172.16.0.0/12`  |
 | `192.168.0.0 - 192.168.255.255` | `192.168.0.0/16` |
 
 本项目优先选择 `172.16.0.0/16` 中的地址，以避开 Docker 官方默认地址池。
@@ -339,14 +352,14 @@ RFC 1918 规定的私有 IPv4 地址范围：
 
 Docker 默认自动分配的地址池包括：
 
-| 地址池 | 包含的 /16 网段 |
-|---|---|
-| `172.17.0.0/16` | 172.17 |
-| `172.18.0.0/16` | 172.18 |
-| `172.19.0.0/16` | 172.19 |
-| `172.20.0.0/14` | 172.20 - 172.23 |
-| `172.24.0.0/14` | 172.24 - 172.27 |
-| `172.28.0.0/14` | 172.28 - 172.31 |
+| 地址池           | 包含的 /16 网段   |
+| ---------------- | ----------------- |
+| `172.17.0.0/16`  | 172.17            |
+| `172.18.0.0/16`  | 172.18            |
+| `172.19.0.0/16`  | 172.19            |
+| `172.20.0.0/14`  | 172.20 - 172.23   |
+| `172.24.0.0/14`  | 172.24 - 172.27   |
+| `172.28.0.0/14`  | 172.28 - 172.31   |
 | `192.168.0.0/16` | 按 `/20` 分配子网 |
 
 Docker 会从可用地址池中分配网络，并尝试避开已有路由，但不能保证某个未使用的子网永远不会被分配。
@@ -357,13 +370,13 @@ Docker 会从可用地址池中分配网络，并尝试避开已有路由，但�
 
 以默认地址 `172.16.255.1/30` 为例：
 
-| 项目 | 地址 |
-|---|---|
-| 网络地址 | `172.16.255.0` |
-| TUN 地址 | `172.16.255.1` |
-| 另一个可用地址 | `172.16.255.2` |
-| 广播地址 | `172.16.255.3` |
-| 子网掩码 | `255.255.255.252` |
+| 项目           | 地址              |
+| -------------- | ----------------- |
+| 网络地址       | `172.16.255.0`    |
+| TUN 地址       | `172.16.255.1`    |
+| 另一个可用地址 | `172.16.255.2`    |
+| 广播地址       | `172.16.255.3`    |
+| 子网掩码       | `255.255.255.252` |
 
 ### 冲突检查
 
@@ -440,6 +453,12 @@ docker network inspect $(docker network ls -q) \
 
 两个参数相互独立，可以分别使用，也可以同时使用。
 
+### 如何使用 `mark` 特殊标记分组？
+
+先通过 `rename.js` 的 `blkey` 参数保留或替换特殊关键词，例如 `blkey=AI高级解锁>RES`，再在 `sing-box.js` 中传入 `mark=RES`。多个标记使用 `+` 分隔。
+
+基础地区组包含该地区全部节点，特殊地区组仅包含对应标记的节点。不传 `mark` 时只生成基础地区组。脚本不内置特殊标记，也不会验证标记所代表的实际 IP 属性。
+
 ### 如何使用独立业务分流？
 
 各业务组默认跟随 `proxy`。
@@ -466,7 +485,7 @@ docker network inspect $(docker network ls -q) \
 
 当节点包含 ECH，但当前 DNS 规则无法取得 HTTPS/SVCB 记录，导致节点连接异常时使用。它会删除节点中的 `tls.ech`，默认保留。
 
-### 应该选择哪个 1.14 模板？
+### 应该选择哪个 1.15 模板？
 
 - `universal-tmpl.json`：iPhone、macOS 等 sing-box 客户端。
 - `linux-tmpl.json`：Linux 独立运行 sing-box。
@@ -502,7 +521,7 @@ sing-box check -c config.json
 
 ## 相关文档
 
-- [1.14 模板说明](templates/sing-box-1.14/README.md)
+- [1.15 模板说明](templates/sing-box-1.15/README.md)
 - [DNS、TUN、mixed-in 分流流程](templates/sing-box-1.14/docs/dns-routing-flow.md)
 - [sing-box TUN 文档](https://sing-box.sagernet.org/configuration/inbound/tun/)
 - [sing-box bypass 文档](https://sing-box.sagernet.org/configuration/route/rule_action/#bypass)
