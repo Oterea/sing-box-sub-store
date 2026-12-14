@@ -394,7 +394,53 @@ if (typeof console !== 'undefined' && typeof console.warn === 'function') {
     console.warn(`[sing-box-col] ${airport} 有 ${tags.length} 个节点地区不明确，保留为真实节点：${tags.slice(0, 5).join('、')}${tags.length > 5 ? '…' : ''}`);
   }
 }
-// 国家按首次出现顺序，普通组在前、特殊组按参数顺序。真实节点列表顺序不变。
+// 真实节点展示顺序：机场 -> 地区 -> 普通节点 -> 特殊标记节点。
+// 机场、地区按首次出现顺序；普通节点及同一 Mark 内部保留原始订阅顺序；
+// 多个 Mark 按 mark 参数顺序排列。无法识别地区的节点放在所属机场末尾。
+// 同时调整 region.all，使基础地区组内部也采用相同的普通/特殊节点顺序。
+const displayNodeTags = [];
+for (const airport of airports) {
+  const regions = regionBuckets.get(airport) || new Map();
+  for (const region of regions.values()) {
+    const markedTags = new Set();
+    for (const mark of marks) {
+      for (const tag of region.byMark.get(mark) || []) markedTags.add(tag);
+    }
+
+    const ordinaryTags = region.all.filter(tag => !markedTags.has(tag));
+    const specialTags = [];
+    const addedSpecialTags = new Set();
+    for (const mark of marks) {
+      for (const tag of region.byMark.get(mark) || []) {
+        // 一个节点可能同时命中多个 Mark，在平铺展示中只出现一次。
+        if (!addedSpecialTags.has(tag)) {
+          addedSpecialTags.add(tag);
+          specialTags.push(tag);
+        }
+      }
+    }
+
+    region.all = [...ordinaryTags, ...specialTags];
+    displayNodeTags.push(...region.all);
+  }
+
+  // 未识别地区的节点不丢弃，保留原始相对顺序并放在该机场末尾。
+  displayNodeTags.push(...(unknownOfAirport.get(airport) || []));
+}
+
+// 建立排序后的节点对象列表，供 AUTO(node)、SMART 和共享策略组使用。
+// 前面的重复 tag 检查已经完成，节点 tag 可以安全地作为索引键。
+if (displayNodeTags.length !== proxyNodes.length || new Set(displayNodeTags).size !== proxyNodes.length) {
+  throw new Error('真实节点展示排序异常：节点数量不一致或存在重复节点');
+}
+const nodeByTag = new Map(proxyNodes.map(node => [node.tag, node]));
+const displayProxyNodes = displayNodeTags.map(tag => {
+  const node = nodeByTag.get(tag);
+  if (!node) throw new Error(`展示排序找不到节点：「${tag}」`);
+  return node;
+});
+
+// 机场和地区按首次出现顺序，普通组在前、特殊组按参数顺序。
 // 地区组名固定使用订阅名 + 标准显示国旗 + QC，确保同一地区跨输出语言仍用同一个组名。
 const regionGroups = new Map();
 const countriesOfAirport = new Map();
@@ -421,7 +467,7 @@ for (const airport of airports) {
 // region：机场 -> 地区组；node：机场 -> 真实节点。
 function airportMembers(airport, layout) {
   if (layout === GROUP_LAYOUT.NODE) {
-    return proxyNodes
+    return displayProxyNodes
       .filter((node) => airportOf(node.tag) === airport)
       .map((node) => node.tag);
   }
@@ -508,7 +554,7 @@ let smartPolicies = SMART_ENABLED ? Array.from(airports, (airport) => {
   let policy = new Policy(`${airport} SMART`, "selector");
 
   policy.outbounds.push(
-    ...proxyNodes
+    ...displayProxyNodes
       .filter((node) => airportOf(node.tag) === airport)
       .map((node) => node.tag),
   );
@@ -552,7 +598,7 @@ const sharedMembers = [...new Set([
   ...autoPolicies.map(p => p.tag),
   ...smartPolicies.map(p => p.tag),
   ...countryPolicies.map(p => p.tag),
-  ...proxyNodes.map(p => p.tag)
+  ...displayProxyNodes.map(p => p.tag)
 ])];
 
 // 模板中 outbounds 为空数组的 selector，由脚本自动填充。
