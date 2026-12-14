@@ -1,7 +1,7 @@
 
 # sing-box-sub-store
 
-![sing-box-sub-store 预览](https://github.com/user-attachments/assets/d4c3a550-d0e0-4554-a8a0-9df7828723ed)
+![策略组面板预览 Zashboard](https://github.com/user-attachments/assets/2978b342-4677-4089-8e2a-217bc8d8c6d1)
 
 用 [Sub-Store](https://github.com/sub-store-org/Sub-Store) 将机场订阅转换为 sing-box 配置，并自动生成按机场、地区和节点组织的策略组，支持独立业务分流。
 
