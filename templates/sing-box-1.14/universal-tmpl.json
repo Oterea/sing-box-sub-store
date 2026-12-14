@@ -163,6 +163,7 @@
                 "172.19.0.1/30"
             ],
             "auto_route": true,
+            "auto_redirect": false,
             "strict_route": false,
             "platform": {
                 "http_proxy": {
