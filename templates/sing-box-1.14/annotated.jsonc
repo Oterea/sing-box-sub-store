@@ -154,7 +154,7 @@
     {
       "tag": "tun-in",
       "type": "tun",
-      "address": ["172.19.0.1/30"],
+      "address": ["172.16.255.1/30"],
       // Linux 使用 auto_redirect + 默认 dns_mode: "hijack" 时，DNS 的自动处理流程：
       //
       //   设备 DNS 请求
