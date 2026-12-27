@@ -100,28 +100,40 @@
                 "action": "predefined"
             },
             {
-                "rule_set": "geosite/cn",
+                "rule_set": [
+                    "geosite/cn",
+                    "geosite/apple@cn"
+                ],
                 "action": "evaluate",
                 "server": "dns-ali",
                 "tag": "dns-ali-response",
                 "timeout": "3s"
             },
             {
-                "rule_set": "geosite/cn",
+                "rule_set": [
+                    "geosite/cn",
+                    "geosite/apple@cn"
+                ],
                 "action": "evaluate",
                 "server": "dns-pub",
                 "tag": "dns-pub-response",
                 "timeout": "3s"
             },
             {
-                "rule_set": "geosite/cn",
+                "rule_set": [
+                    "geosite/cn",
+                    "geosite/apple@cn"
+                ],
                 "match_response": "dns-ali-response",
                 "response_rcode": "NOERROR",
                 "action": "respond",
                 "race": true
             },
             {
-                "rule_set": "geosite/cn",
+                "rule_set": [
+                    "geosite/cn",
+                    "geosite/apple@cn"
+                ],
                 "match_response": "dns-pub-response",
                 "response_rcode": "NOERROR",
                 "action": "respond",
@@ -251,6 +263,16 @@
                 "outbound": "Google"
             },
             {
+                "rule_set": "geosite/apple@cn",
+                "action": "route",
+                "outbound": "direct"
+            },
+            {
+                "rule_set": "geosite/apple",
+                "action": "route",
+                "outbound": "Apple"
+            },
+            {
                 "rule_set": "geosite/category-ai-!cn",
                 "action": "route",
                 "outbound": "AI"
@@ -294,6 +316,8 @@
                 "tag": [
                     "geosite/category-ads-all",
                     "geosite/category-ai-!cn",
+                    "geosite/apple",
+                    "geosite/apple@cn",
                     "geosite/cn",
                     "geosite/geolocation-!cn",
                     "geosite/github",
@@ -325,6 +349,11 @@
         },
         {
             "tag": "Google",
+            "type": "selector",
+            "outbounds": []
+        },
+        {
+            "tag": "Apple",
             "type": "selector",
             "outbounds": []
         },

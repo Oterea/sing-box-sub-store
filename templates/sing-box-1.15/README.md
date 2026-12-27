@@ -64,6 +64,7 @@
 | `proxy` | selector | 第一个成员 | 主代理选择组 |
 | `YouTube` | selector | proxy | YouTube 独立分流 |
 | `Google` | selector | proxy | Google 独立分流 |
+| `Apple` | selector | proxy | Apple 业务分流，国内服务优先直连 |
 | `AI` | selector | proxy | AI 服务独立分流 |
 | `GitHub` | selector | proxy | GitHub 独立分流 |
 | `Telegram` | selector | proxy | Telegram 域名及 IP 独立分流 |
@@ -242,6 +243,10 @@ YouTube
   ↓
 Google
   ↓
+Apple 国内服务 → direct
+  ↓
+Apple
+  ↓
 AI
   ↓
 GitHub
@@ -252,6 +257,8 @@ Telegram
 规则集之间可能存在重叠，因此需要注意匹配顺序。
 
 `geosite/google` 包含部分 YouTube 域名，所以 YouTube 排在 Google 前面。
+
+规则模式下，`geosite/apple@cn` 与 `geosite/cn` 共用阿里和腾讯 DNS 竞速。路由先将 `geosite/apple@cn` 直连，再把其余命中 `geosite/apple` 的流量交给 `Apple` 策略组。
 
 Google 排在 AI 前面，使同时命中 Google 和 AI 规则集的 Gemini、Antigravity 等服务优先使用 Google 策略组。
 
@@ -273,6 +280,8 @@ https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/{tag}.srs
 | --- | --- |
 | `geosite/category-ads-all` | DNS 广告拦截 |
 | `geosite/category-ai-!cn` | AI 服务分流 |
+| `geosite/apple` | Apple 分流 |
+| `geosite/apple@cn` | Apple 国内服务 |
 | `geosite/cn` | 国内域名 |
 | `geosite/geolocation-!cn` | 非中国地区域名 |
 | `geosite/github` | GitHub 分流 |

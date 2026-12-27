@@ -22,7 +22,7 @@
 - 统一不同机场的节点名称和地区名称；
 - 自动生成 sing-box 节点和策略组；
 - 支持单机场和多机场组合订阅；
-- 支持 YouTube、Google、AI、GitHub、Telegram 独立业务分流；
+- 支持 YouTube、Google、Apple、AI、GitHub、Telegram 独立业务分流；
 - 支持按机场、地区自动选择节点，也可直接手动选择具体节点；
 - 支持通过自定义特殊标记生成地区级策略组；
 - 提供 universal、Linux、Momo 等运行环境模板；
@@ -155,6 +155,7 @@ https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-bo
 | `proxy`    | 主代理选择组                                                 | 第一个成员 |
 | `YouTube`  | YouTube 业务分流                                             | `proxy`    |
 | `Google`   | Google 业务分流，包括命中 Google 规则集的 Gemini、Antigravity 等服务 | `proxy`    |
+| `Apple`    | Apple 业务分流，国内服务优先直连 | `proxy`    |
 | `AI`       | 未被前置业务规则匹配的 AI 服务                               | `proxy`    |
 | `GitHub`   | GitHub 业务分流                                              | `proxy`    |
 | `Telegram` | Telegram 域名及 IP 分流                                      | `proxy`    |
@@ -212,7 +213,7 @@ proxy
 ├── B 🇺🇸 United States RES
 └── 所有真实节点
 
-YouTube / Google / AI / GitHub / Telegram
+YouTube / Google / Apple / AI / GitHub / Telegram
 ├── proxy
 ├── direct
 ├── A AUTO
@@ -234,6 +235,10 @@ YouTube
   ↓
 Google
   ↓
+Apple 国内服务 → direct
+  ↓
+Apple
+  ↓
 AI
   ↓
 GitHub
@@ -244,6 +249,8 @@ Telegram
 规则集之间可能存在重叠，因此匹配顺序非常重要。
 
 YouTube 排在 Google 前面，避免 YouTube 域名被 Google 规则提前匹配。
+
+规则模式下，`geosite/apple@cn` 与 `geosite/cn` 共用阿里和腾讯 DNS 竞速。路由先将 `geosite/apple@cn` 直连，再把其余命中 `geosite/apple` 的流量交给 `Apple` 策略组。
 
 Google 排在 AI 前面，使同时命中 Google 和 AI 规则集的 Gemini、Antigravity 等服务优先使用 Google 策略组。
 
