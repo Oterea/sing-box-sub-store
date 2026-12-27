@@ -112,7 +112,7 @@ https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/sing-bo
 | `name=xxx`                | 是             | Sub-Store 中的订阅名称                                       |
 | `type=col`                | 组合订阅时需要 | 按组合订阅生成多机场策略组                                   |
 | `autointerval=30s`        | 可选           | 设置 AUTO 和地区组的测速间隔，不传则使用内核默认值           |
-| `auto=region\|node`       | 默认 `region`  | `<机场> AUTO` 使用地区组或真实节点作为成员                   |
+| `auto=region\|node`       | 默认 `node`    | `<机场> AUTO` 使用地区组或真实节点作为成员                   |
 | `autotype=urltest\|smart` | 默认 `urltest` | 设置 AUTO 和地区组的自动选择类型，使用 `smart` 需要内核支持  |
 | `smart=on`                | 可选           | 生成 `<机场> SMART` 节点选择组，默认不生成                   |
 | `strip-ech=on`            | 可选           | 删除节点中的 `tls.ech`，默认保留                             |
@@ -172,7 +172,7 @@ AI 策略组不限制节点所属地区，用户可以自行选择任意节点�
 
 脚本根据订阅内容动态生成：
 
-- `<机场> AUTO`：机场内自动选择组，默认使用地区组作为成员，并直接包含无法识别地区的真实节点，传入 `auto=node` 后直接使用该机场的真实节点；
+- `<机场> AUTO`：机场内自动选择组，默认直接使用该机场的所有真实节点，传入 `auto=region` 后使用地区组和无法识别地区的真实节点；
 - `<机场> SMART`：仅在传入 `smart=on` 时生成，包含该机场的所有真实节点，供 [sing-box-smart](https://github.com/Oterea/sing-box-smart) 使用；
 - 地区组：按机场和地区生成的自动选择组，包含对应地区的全部真实节点，包括特殊标记节点；
 - 特殊地区组：仅在传入 `mark` 且存在对应节点时生成，包含同一机场、同一地区、具有对应标记的真实节点。
@@ -446,9 +446,9 @@ docker network inspect $(docker network ls -q) \
 
 ### `auto=region` 和 `auto=node` 有什么区别？
 
-`auto=region` 是默认值，机场 AUTO 使用地区组作为成员，地区组再包含对应的真实节点。
+`auto=node` 是默认值，机场 AUTO 直接包含该机场的所有真实节点。
 
-`auto=node` 则让机场 AUTO 直接包含该机场的所有真实节点。
+`auto=region` 让机场 AUTO 使用地区组和无法识别地区的真实节点。
 
 这个参数只影响机场 AUTO 的成员结构，不影响主代理组和业务组的成员，也不影响地区组的生成。
 

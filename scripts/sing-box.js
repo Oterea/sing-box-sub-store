@@ -9,12 +9,12 @@ const { type, name } = $arguments;
 // mark=RES+IPLC：仅对声明的特殊标记生成地区子组；不传则只生成基础地区组。
 
 // 机场 AUTO 的成员层级。
-// 默认 AUTO 按地区测速，也可以通过 auto=node 平铺节点。
+// AUTO 默认直接使用真实节点，传入 auto=region 可按地区分组。
 // 只接受 region 或 node，其他值按默认值处理，避免生成空策略组。
 const GROUP_LAYOUT = { REGION: "region", NODE: "node" };
-const AUTO_LAYOUT = $arguments.auto === GROUP_LAYOUT.NODE
-  ? GROUP_LAYOUT.NODE
-  : GROUP_LAYOUT.REGION;
+const AUTO_LAYOUT = $arguments.auto === GROUP_LAYOUT.REGION
+  ? GROUP_LAYOUT.REGION
+  : GROUP_LAYOUT.NODE;
 
 // 自动选择类型：默认 urltest，显式传 autotype=smart 时使用 smart。
 const AUTO_TYPE = $arguments.autotype === "smart" ? "smart" : "urltest";
@@ -500,7 +500,7 @@ function Policy(tag, type) {
 // 策略组初始化
 // ===========================================
 
-// AUTO 默认装【地区组】，也可以通过 auto=node 改为直接装节点。以下分析针对 urltest。
+// AUTO 默认直接装节点，auto=region 时装地区组。以下分析针对 urltest。
 //
 // 曾经改成过扁平（直接装该机场所有节点），理由是少一道 tolerance 门槛、
 // 延迟判断更准。后来读 sing-box 源码发现那个理由站不住，而代价很实在：

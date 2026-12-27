@@ -37,7 +37,7 @@
 | `name=xxx` | 无 | Sub-Store 中的订阅名称 |
 | `type=col` | 单订阅 | 处理组合订阅 |
 | `autointerval=30s` | 内核默认值 | 设置机场 AUTO 和地区组的测速间隔 |
-| `auto=region\|node` | `region` | 机场 AUTO 按地区组或真实节点进行自动选择 |
+| `auto=region\|node` | `node` | 机场 AUTO 按地区组或真实节点进行自动选择 |
 | `autotype=urltest\|smart` | `urltest` | 设置机场 AUTO 和地区组的自动选择类型 |
 | `smart=on` | 关闭 | 生成供 sing-box-smart 使用的机场 SMART 选择组 |
 | `strip-ech=on` | 关闭 | 删除节点的 `tls.ech`，默认保留 |
