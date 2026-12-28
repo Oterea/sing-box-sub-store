@@ -90,9 +90,9 @@ https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/rename.
 | -------------------------- | ------------------------------------------------------------ |
 | iPhone、macOS 等官方客户端 | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/universal-tmpl.json` |
 | Linux 独立运行             | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/linux-tmpl.json` |
-| Momo 普通模式              | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/momo-tmpl.json` |
 | Momo 仅核心模式            | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/momo-core-tmpl.json` |
 | Linux eBPF 双 socket_assign | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/ebpf-tmpl.json` |
+| Momo 普通模式              | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/momo-tmpl.json` |
 
 然后给这个文件添加脚本操作：
 
@@ -285,17 +285,27 @@ Google 排在 AI 前面，使同时命中 Google 和 AI 规则集的 Gemini、An
 
 ## 模板选择
 
-| 模板                                | 使用场景                         | 接管方式                                    |
-| ----------------------------------- | -------------------------------- | ------------------------------------------- |
-| `sing-box-1.15/universal-tmpl.json` | iPhone、macOS 等 sing-box 客户端 | TUN，并提供本机 `mixed-in:7890`             |
-| `sing-box-1.15/linux-tmpl.json`     | Linux 独立运行 sing-box          | `auto_route`、`auto_redirect` 和 `bypass`   |
-| `sing-box-1.15/momo-tmpl.json`      | Momo 普通代理模式                | 由 Momo 管理透明代理接管                    |
-| `sing-box-1.15/momo-core-tmpl.json` | Momo 仅核心模式                  | 由 sing-box 管理 TUN 和自动重定向           |
-| `sing-box-1.15/ebpf-tmpl.json` | Linux 路由器 | MiChongs eBPF 接管本机和 LAN，默认 LAN 接口为 `br-lan` |
-| `sing-box-1.14/momo-old-tmpl.json`  | 旧版 Momo 历史模板               | 不再维护，不兼容新版 sing-box.js 脚本       |
-| `sing-box-1.14/annotated.json`      | 阅读配置说明                     | JSONC 注释版，不作为 Sub-Store 配置模板使用 |
+### 客户端模板
 
-旧版本模板位于 `templates/sing-box-1.11/`、`1.12/`、`1.13/` 和 `1.14/`。
+- [`universal-tmpl.json`](templates/sing-box-1.15/universal-tmpl.json) 适用于 iPhone、macOS 等客户端，使用 TUN 和系统 HTTP 代理，提供本机 `mixed-in:7890`。
+
+### 路由器及 Linux 模板
+
+- [`linux-tmpl.json`](templates/sing-box-1.15/linux-tmpl.json) 适用于 Linux 独立运行 sing-box，使用 TUN、`auto_route`、`auto_redirect` 和 `bypass`。
+- [`momo-core-tmpl.json`](templates/sing-box-1.15/momo-core-tmpl.json) 适用于 Momo 仅核心模式，由 sing-box 管理 TUN 和自动重定向。
+- [`ebpf-tmpl.json`](templates/sing-box-1.15/ebpf-tmpl.json) 适用于支持双 `socket_assign` 的 Linux 路由器，通过 MiChongs eBPF 接管本机和 LAN 流量，默认 LAN 接口为 `br-lan`。
+
+### 兼容模板
+
+- [`momo-tmpl.json`](templates/sing-box-1.15/momo-tmpl.json) 适用于 Momo 普通代理模式，由 Momo 管理透明代理接管。
+
+### 学习及参考
+
+- [`annotated.jsonc`](templates/sing-box-1.15/annotated.jsonc) 是 Universal 模板的中文注释版，仅供阅读。
+- [DNS、TUN 和 mixed-in 分流流程](templates/sing-box-1.15/docs/dns-routing-flow.md)
+- [出站域名解析流程](templates/sing-box-1.15/docs/outbound-domain-resolver-flow.md)
+
+旧版本模板保留在 [`1.11`](templates/sing-box-1.11/)、[`1.12`](templates/sing-box-1.12/)、[`1.13`](templates/sing-box-1.13/)、[`1.14`](templates/sing-box-1.14/) 目录中。1.14 的 [`momo-old-tmpl.json`](templates/sing-box-1.14/momo-old-tmpl.json) 已停止维护。
 
 当前版本的 `sing-box.js` 与新版 1.15 模板配套使用。旧模板未同步新的策略组定义，不应直接搭配新版脚本使用。
 
@@ -498,9 +508,9 @@ docker network inspect $(docker network ls -q) \
 
 - `universal-tmpl.json`：iPhone、macOS 等 sing-box 客户端。
 - `linux-tmpl.json`：Linux 独立运行 sing-box。
-- `momo-tmpl.json`：Momo 普通代理模式。
 - `momo-core-tmpl.json`：Momo 仅核心模式，由 sing-box 负责 TUN 和自动重定向。
 - `ebpf-tmpl.json` 用于支持双 `socket_assign` 的 Linux 路由器。本机和 LAN 的 `bypass_rule_set` 均只包含 `geoip/cn`，详见 [eBPF 说明](templates/sing-box-1.15/README.md#ebpf)。
+- `momo-tmpl.json`：Momo 普通代理模式。
 
 ### 模板是否使用 FakeIP？
 
@@ -532,7 +542,7 @@ sing-box check -c config.json
 ## 相关文档
 
 - [1.15 模板说明](templates/sing-box-1.15/README.md)
-- [DNS、TUN、mixed-in 分流流程](templates/sing-box-1.14/docs/dns-routing-flow.md)
+- [DNS、TUN、mixed-in 分流流程](templates/sing-box-1.15/docs/dns-routing-flow.md)
 - [sing-box TUN 文档](https://sing-box.sagernet.org/configuration/inbound/tun/)
 - [sing-box bypass 文档](https://sing-box.sagernet.org/configuration/route/rule_action/#bypass)
 - [Momo](https://github.com/nikkinikki-org/OpenWrt-momo)

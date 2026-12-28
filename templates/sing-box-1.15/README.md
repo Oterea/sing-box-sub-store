@@ -18,15 +18,25 @@
 
 ## 模板选择
 
-| 文件 | 使用场景 | 主要特点 |
-| --- | --- | --- |
-| `universal-tmpl.json` | iPhone、macOS 等 sing-box 客户端 | TUN、系统 HTTP 代理、`mixed-in:7890` |
-| `linux-tmpl.json` | Linux 独立运行 sing-box | TUN、`auto_route`、`auto_redirect`、`bypass` |
-| `momo-tmpl.json` | Momo 普通代理模式 | 由 Momo 管理透明代理接管 |
-| `momo-old-tmpl.json` | 旧版 Momo 历史模板 | 不再维护，不兼容新版 sing-box.js 脚本 |
-| `momo-core-tmpl.json` | Momo 仅核心模式 | 由 sing-box 管理 TUN 和自动重定向 |
-| `ebpf-tmpl.json` | Linux 路由器 | eBPF 双 `socket_assign`，接管本机和 LAN |
-| `annotated.json` | 阅读配置机制 | 带中文注释的 Universal 模板说明，不作为实际配置模板使用 |
+### 客户端模板
+
+- [`universal-tmpl.json`](universal-tmpl.json) 适用于 iPhone、macOS 等客户端，使用 TUN 和系统 HTTP 代理，提供本机 `mixed-in:7890`。
+
+### 路由器及 Linux 模板
+
+- [`linux-tmpl.json`](linux-tmpl.json) 适用于 Linux 独立运行 sing-box，使用 TUN、`auto_route`、`auto_redirect` 和 `bypass`。
+- [`momo-core-tmpl.json`](momo-core-tmpl.json) 适用于 Momo 仅核心模式，由 sing-box 管理 TUN 和自动重定向。
+- [`ebpf-tmpl.json`](ebpf-tmpl.json) 适用于支持双 `socket_assign` 的 Linux 路由器，通过 MiChongs eBPF 接管本机和 LAN 流量，默认 LAN 接口为 `br-lan`。
+
+### 兼容模板
+
+- [`momo-tmpl.json`](momo-tmpl.json) 适用于 Momo 普通代理模式，由 Momo 管理透明代理接管。
+
+### 学习及参考
+
+- [`annotated.jsonc`](annotated.jsonc) 是 Universal 模板的中文注释版，仅供阅读。
+- [DNS、TUN 和 mixed-in 分流流程](docs/dns-routing-flow.md)
+- [出站域名解析流程](docs/outbound-domain-resolver-flow.md)
 
 当前维护的五个运行模板采用统一的 DNS、业务分流规则、规则集和策略组定义，仅保留不同运行环境所需的网络接管及相关配置差异。
 
@@ -362,18 +372,6 @@ kmod-nft-queue
 sing-box check -c config.json
 ```
 
-当前维护的模板：
-
-- `universal-tmpl.json`
-- `linux-tmpl.json`
-- `momo-tmpl.json`
-- `momo-core-tmpl.json`
-- `ebpf-tmpl.json`
-
-以上模板需要与新版 `sing-box.js` 配套使用。
-
-旧版本模板仍保留在 `templates/sing-box-1.11/`、`1.12/` 和 `1.13/`，但不再同步本次策略组架构调整。
-
-`momo-old-tmpl.json` 同样作为历史模板保留，不再维护。
+旧版本模板保留在 [`1.11`](../sing-box-1.11/)、[`1.12`](../sing-box-1.12/)、[`1.13`](../sing-box-1.13/)、[`1.14`](../sing-box-1.14/) 目录中。1.14 的 [`momo-old-tmpl.json`](../sing-box-1.14/momo-old-tmpl.json) 已停止维护。
 
 旧模板如需继续使用，应搭配对应的历史版本脚本，或自行适配新版策略组定义。
