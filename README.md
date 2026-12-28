@@ -1,8 +1,12 @@
 # sing-box-sub-store
 
-![策略组面板预览 Zashboard](https://github.com/user-attachments/assets/2978b342-4677-4089-8e2a-217bc8d8c6d1)
+**Sing-box Config Templates & Sub-Store Scripts**
 
-用 [Sub-Store](https://github.com/sub-store-org/Sub-Store) 将机场订阅转换为 sing-box 配置，并自动生成按机场、地区和节点组织的策略组，支持独立业务分流。
+sing-box 配置模板与 [Sub-Store](https://github.com/sub-store-org/Sub-Store) 订阅转换脚本。支持多机场订阅聚合、节点重命名、自动生成策略组、Smart 智能选路和 DNS 分流。提供适用于 OpenWrt、Momo、Linux、iOS 和 macOS 的配置模板，支持 TUN 透明代理和 Linux 路由器上的 eBPF 接管。
+
+Sing-box configuration templates and Sub-Store scripts for OpenWrt, Momo, Linux, iOS and macOS. Combine subscriptions from multiple providers, rename nodes, generate proxy groups automatically, and configure Smart routing and DNS rules. Templates support transparent proxying with TUN and, on Linux routers, eBPF.
+
+![策略组面板预览 Zashboard](https://github.com/user-attachments/assets/2978b342-4677-4089-8e2a-217bc8d8c6d1)
 
 ## 目录
 
