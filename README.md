@@ -92,6 +92,7 @@ https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/rename.
 | Linux 独立运行             | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/linux-tmpl.json` |
 | Momo 普通模式              | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/momo-tmpl.json` |
 | Momo 仅核心模式            | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/momo-core-tmpl.json` |
+| Linux eBPF 双 socket_assign | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/ebpf-tmpl.json` |
 
 然后给这个文件添加脚本操作：
 
@@ -290,6 +291,7 @@ Google 排在 AI 前面，使同时命中 Google 和 AI 规则集的 Gemini、An
 | `sing-box-1.15/linux-tmpl.json`     | Linux 独立运行 sing-box          | `auto_route`、`auto_redirect` 和 `bypass`   |
 | `sing-box-1.15/momo-tmpl.json`      | Momo 普通代理模式                | 由 Momo 管理透明代理接管                    |
 | `sing-box-1.15/momo-core-tmpl.json` | Momo 仅核心模式                  | 由 sing-box 管理 TUN 和自动重定向           |
+| `sing-box-1.15/ebpf-tmpl.json` | Linux 路由器 | MiChongs eBPF 接管本机和 LAN，默认 LAN 接口为 `br-lan` |
 | `sing-box-1.14/momo-old-tmpl.json`  | 旧版 Momo 历史模板               | 不再维护，不兼容新版 sing-box.js 脚本       |
 | `sing-box-1.14/annotated.json`      | 阅读配置说明                     | JSONC 注释版，不作为 Sub-Store 配置模板使用 |
 
@@ -498,6 +500,7 @@ docker network inspect $(docker network ls -q) \
 - `linux-tmpl.json`：Linux 独立运行 sing-box。
 - `momo-tmpl.json`：Momo 普通代理模式。
 - `momo-core-tmpl.json`：Momo 仅核心模式，由 sing-box 负责 TUN 和自动重定向。
+- `ebpf-tmpl.json` 用于支持双 `socket_assign` 的 Linux 路由器。国内绕过优先于 Global，详见 [eBPF 说明](templates/sing-box-1.15/README.md#ebpf)。
 
 ### 模板是否使用 FakeIP？
 

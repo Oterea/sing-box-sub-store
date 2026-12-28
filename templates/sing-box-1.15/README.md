@@ -13,6 +13,7 @@
 - [DNS 和路由](#dns-和路由)
 - [Momo 普通模式](#momo-普通模式)
 - [Momo 仅核心模式](#momo-仅核心模式)
+- [eBPF](#ebpf)
 - [运行前检查](#运行前检查)
 
 ## 模板选择
@@ -24,9 +25,10 @@
 | `momo-tmpl.json` | Momo 普通代理模式 | 由 Momo 管理透明代理接管 |
 | `momo-old-tmpl.json` | 旧版 Momo 历史模板 | 不再维护，不兼容新版 sing-box.js 脚本 |
 | `momo-core-tmpl.json` | Momo 仅核心模式 | 由 sing-box 管理 TUN 和自动重定向 |
+| `ebpf-tmpl.json` | Linux 路由器 | eBPF 双 `socket_assign`，接管本机和 LAN |
 | `annotated.json` | 阅读配置机制 | 带中文注释的 Universal 模板说明，不作为实际配置模板使用 |
 
-当前维护的四个运行模板采用统一的 DNS、业务分流规则、规则集和策略组定义，仅保留不同运行环境所需的网络接管及相关配置差异。
+当前维护的五个运行模板采用统一的 DNS、业务分流规则、规则集和策略组定义，仅保留不同运行环境所需的网络接管及相关配置差异。
 
 ## 脚本参数
 
@@ -341,6 +343,14 @@ kmod-nft-queue
 `bypass` 和 Momo 仅核心模式的内核要求见根目录 README 的 FAQ。
 
 
+## eBPF
+
+`ebpf-tmpl.json` 基于 `momo-core-tmpl.json`，用 eBPF 替换 TUN、自动重定向和对应的路由 `bypass`。使用带 `with_ebpf` 的 MiChongs 核心，先确认 Linux 内核支持两侧的 `socket_assign` 和 veth（OpenWrt 可检查 `kmod-veth`）。避免同时运行其他透明代理接管。
+
+- `local` 接管路由器本机，`shared.interface` 默认接管 `br-lan`，请按实际 LAN 接口调整。两侧均接管 TCP、UDP 和普通 53 端口 DNS，IPv6 接管沿用核心默认开启，DNS 查询策略仍为 `ipv4_only`。
+- 私网和 `geoip/cn` 地址直接绕过。`geosite/cn`、`geosite/apple@cn` 通过 DNS 学习独占地址，共享地址可在用户态按域名判断。
+- **绕过优先于路由规则**。已绕过的流量不受 Global、业务策略组、853 和 QUIC 拒绝规则控制。需要这些规则优先时，移除两侧的相应 `bypass_rule_set` 条目。私网绕过由 `bypass_private_address` 单独控制。
+
 ## 运行前检查
 
 模板中的空 selector 只是占位定义，必须经过 `sing-box.js` 填充后才能运行。
@@ -357,6 +367,7 @@ sing-box check -c config.json
 - `linux-tmpl.json`
 - `momo-tmpl.json`
 - `momo-core-tmpl.json`
+- `ebpf-tmpl.json`
 
 以上模板需要与新版 `sing-box.js` 配套使用。
 
