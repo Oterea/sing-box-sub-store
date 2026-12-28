@@ -12,7 +12,7 @@
 - [自定义业务分流](#自定义业务分流)
 - [DNS 和路由](#dns-和路由)
 - [Momo 普通模式](#momo-普通模式)
-- [Momo 仅核心模式](#momo-仅核心模式)
+- [Linux TUN 与 Momo 仅核心模式](#linux-tun-与-momo-仅核心模式)
 - [eBPF](#ebpf)
 - [运行前检查](#运行前检查)
 
@@ -24,9 +24,8 @@
 
 ### 路由器及 Linux 模板
 
-- [`linux-tmpl.json`](linux-tmpl.json) 适用于 Linux 独立运行 sing-box，使用 TUN、`auto_route`、`auto_redirect` 和 `bypass`。
-- [`momo-core-tmpl.json`](momo-core-tmpl.json) 适用于 Momo 仅核心模式，由 sing-box 管理 TUN 和自动重定向。
-- [`ebpf-tmpl.json`](ebpf-tmpl.json) 适用于支持双 `socket_assign` 的 Linux 路由器，通过 MiChongs eBPF 接管本机和 LAN 流量，默认 LAN 接口为 `br-lan`。
+- [`linux-tun-tmpl.json`](linux-tun-tmpl.json) 适用于 Linux 独立部署和 Momo 仅核心模式，由 sing-box 管理 TUN、自动重定向和 `bypass`。
+- [`linux-ebpf-tmpl.json`](linux-ebpf-tmpl.json) 适用于支持双 `socket_assign` 的 Linux 路由器，通过 MiChongs eBPF 接管本机和 LAN 流量，默认 LAN 接口为 `br-lan`。
 
 ### 兼容模板
 
@@ -38,7 +37,7 @@
 - [DNS、TUN 和 mixed-in 分流流程](docs/dns-routing-flow.md)
 - [出站域名解析流程](docs/outbound-domain-resolver-flow.md)
 
-当前维护的五个运行模板采用统一的 DNS、业务分流规则、规则集和策略组定义，仅保留不同运行环境所需的网络接管及相关配置差异。
+当前维护的四个运行模板采用统一的 DNS、业务分流规则、规则集和策略组定义，仅保留不同运行环境所需的网络接管及相关配置差异。
 
 ## 脚本参数
 
@@ -326,14 +325,16 @@ Mixed 入站、HTTP Client、detour 与域名解析的详细流程见：[outboun
 - DNS 劫持通过 `dns-in` 入站完成；
 - TUN 不启用 `auto_route` 和 `auto_redirect`。
 
+普通模式使用 TUN 接管 TCP 或 UDP 时，Momo 需要从运行配置中读取 `interface_name`。模板使用 `momo`，可改为其他未占用的接口名。
+
 除 Momo 专用入站、DNS 劫持规则及没有 Mixed 入站的 resolve 规则外，其余分流逻辑与 Universal 模板保持一致。
 
-## Momo 仅核心模式
+## Linux TUN 与 Momo 仅核心模式
 
-使用 `momo-core-tmpl.json`，并在 Momo 中开启“仅核心”。网络接管由 sing-box 负责：
+`linux-tun-tmpl.json` 可独立运行于 Linux。通过 Momo 启动时，请开启“仅核心”，由 sing-box 负责网络接管。
 
 - TUN 地址：`172.16.255.1/30`；
-- TUN 接口名：`momo`；
+- TUN 接口名由 sing-box 自动选择，启用多队列（`multi_queue: true`）。
 - `auto_route: true`；
 - `auto_redirect: true`；
 - Mixed 入站：`0.0.0.0:7890`；
@@ -350,12 +351,12 @@ kmod-nft-queue
 
 如果日志出现 `pre-match disabled`，说明预匹配功能未启用。
 
-`bypass` 和 Momo 仅核心模式的内核要求见根目录 README 的 FAQ。
+从原 Linux 独立模板迁移时，请注意管理接口（9695～9697）监听 `0.0.0.0`。如只在本机管理，请将管理接口绑定到 `127.0.0.1`。
 
 
 ## eBPF
 
-`ebpf-tmpl.json` 基于 `momo-core-tmpl.json`，用 eBPF 替换 TUN、自动重定向和对应的路由 `bypass`。**eBPF 入站及双 `socket_assign` 仍为实验性功能。** 避免同时运行其他透明代理接管。
+`linux-ebpf-tmpl.json` 基于 `linux-tun-tmpl.json`，用 eBPF 替换 TUN、自动重定向和对应的路由 `bypass`。**eBPF 入站及双 `socket_assign` 仍为实验性功能。** 避免同时运行其他透明代理接管。
 
 ### 选择 sing-box 核心
 

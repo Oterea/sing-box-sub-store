@@ -74,7 +74,7 @@ sing-box.js：生成策略组并填充模板
 | 常规 TUN 模板 | 支持对应模板配置的 sing-box 1.15 核心，系统允许创建 TUN 接口 |
 | URLTest 自动选路 | 核心支持 `urltest` 出站 |
 | Smart 智能选路（`autotype=smart`） | 核心支持 `smart` 出站，可使用 [MiChongs/sing-box](https://github.com/MiChongs/sing-box) |
-| `ebpf-tmpl.json` | 从 [MiChongs Releases](https://github.com/MiChongs/sing-box/releases) 选择带 `-ebpf` 的 Linux 构建，运行 `sing-box version` 确认 Tags 包含 `with_ebpf` |
+| `linux-ebpf-tmpl.json` | 从 [MiChongs Releases](https://github.com/MiChongs/sing-box/releases) 选择带 `-ebpf` 的 Linux 构建，运行 `sing-box version` 确认 Tags 包含 `with_ebpf` |
 | 双 `socket_assign`（eBPF 模板默认启用） | Linux 内核支持两侧的 eBPF、TC、网络命名空间和 veth，进程具备相应权限 |
 
 eBPF 入站仍为实验性功能。启用前请查看 [选包、能力预检和 R2S 实测环境](templates/sing-box-1.15/README.md#ebpf)及 [MiChongs eBPF 文档](https://michongs.github.io/sing-box/zh-Hans/docs/configuration/inbound/ebpf/)。
@@ -108,9 +108,8 @@ https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/scripts/rename.
 | 使用场景                   | 模板地址                                                     |
 | -------------------------- | ------------------------------------------------------------ |
 | iPhone、macOS 等官方客户端 | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/universal-tmpl.json` |
-| Linux 独立运行             | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/linux-tmpl.json` |
-| Momo 仅核心模式            | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/momo-core-tmpl.json` |
-| Linux eBPF 双 socket_assign | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/ebpf-tmpl.json` |
+| Linux TUN / Momo 仅核心模式 | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/linux-tun-tmpl.json` |
+| Linux eBPF 双 socket_assign | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/linux-ebpf-tmpl.json` |
 | Momo 普通模式              | `https://raw.githubusercontent.com/Oterea/sing-box-sub-store/main/templates/sing-box-1.15/momo-tmpl.json` |
 
 然后给这个文件添加脚本操作：
@@ -310,9 +309,8 @@ Google 排在 AI 前面，使同时命中 Google 和 AI 规则集的 Gemini、An
 
 ### 路由器及 Linux 模板
 
-- [`linux-tmpl.json`](templates/sing-box-1.15/linux-tmpl.json) 适用于 Linux 独立运行 sing-box，使用 TUN、`auto_route`、`auto_redirect` 和 `bypass`。
-- [`momo-core-tmpl.json`](templates/sing-box-1.15/momo-core-tmpl.json) 适用于 Momo 仅核心模式，由 sing-box 管理 TUN 和自动重定向。
-- [`ebpf-tmpl.json`](templates/sing-box-1.15/ebpf-tmpl.json) 适用于支持双 `socket_assign` 的 Linux 路由器，通过 MiChongs eBPF 接管本机和 LAN 流量，默认 LAN 接口为 `br-lan`。
+- [`linux-tun-tmpl.json`](templates/sing-box-1.15/linux-tun-tmpl.json) 适用于 Linux 独立部署和 Momo 仅核心模式，由 sing-box 管理 TUN、自动重定向和 `bypass`。
+- [`linux-ebpf-tmpl.json`](templates/sing-box-1.15/linux-ebpf-tmpl.json) 适用于支持双 `socket_assign` 的 Linux 路由器，通过 MiChongs eBPF 接管本机和 LAN 流量，默认 LAN 接口为 `br-lan`。
 
 ### 兼容模板
 
@@ -526,9 +524,8 @@ docker network inspect $(docker network ls -q) \
 ### 应该选择哪个 1.15 模板？
 
 - `universal-tmpl.json`：iPhone、macOS 等 sing-box 客户端。
-- `linux-tmpl.json`：Linux 独立运行 sing-box。
-- `momo-core-tmpl.json`：Momo 仅核心模式，由 sing-box 负责 TUN 和自动重定向。
-- `ebpf-tmpl.json` 用于支持双 `socket_assign` 的 Linux 路由器。本机和 LAN 的 `bypass_rule_set` 均只包含 `geoip/cn`，详见 [eBPF 说明](templates/sing-box-1.15/README.md#ebpf)。
+- `linux-tun-tmpl.json` 适用于 Linux 独立部署和 Momo 仅核心模式，由 sing-box 负责 TUN 和自动重定向。
+- `linux-ebpf-tmpl.json` 用于支持双 `socket_assign` 的 Linux 路由器。本机和 LAN 的 `bypass_rule_set` 均只包含 `geoip/cn`，详见 [eBPF 说明](templates/sing-box-1.15/README.md#ebpf)。
 - `momo-tmpl.json`：Momo 普通代理模式。
 
 ### 模板是否使用 FakeIP？

@@ -155,7 +155,8 @@
       "tag": "tun-in",
       "type": "tun",
       "address": ["172.16.255.1/30"],
-      // Linux 使用 auto_redirect + 默认 dns_mode: "hijack" 时，DNS 的自动处理流程：
+      // Universal 关闭 auto_redirect。以下流程适用于开启 auto_redirect
+      // 并使用默认 dns_mode: "hijack" 的 Linux TUN 模板。
       //
       //   设备 DNS 请求
       //       ↓
@@ -180,6 +181,7 @@
       // 原先这里写的 9000 是【安卓的默认值】，抄到 macOS 上
       // 正好绕过了内核的这个保护。
       "auto_route": true,
+      "auto_redirect": false,
       "strict_route": false,
       "platform": {
         "http_proxy": { "enabled": true, "server": "127.0.0.1", "server_port": 7890 }
@@ -221,7 +223,7 @@
     //  如果 bypass 写了 outbound，但运行在其他场景，行为等同于 route；
     //  不写 outbound 时则只适用于 auto_redirect 的预匹配。
     //
-    //  Universal 不使用 bypass，Linux 和 Momo 仅核心模式使用。
+    //  Universal 不使用 bypass，Linux TUN 模板使用。
     // ────────────────────────────────────────────────────────────
     "rules": [
       // 没有「如果」→ 所有连接都嗅探一下，看是 HTTP 还是 TLS 还是别的
@@ -243,7 +245,9 @@
         ],
         "action": "hijack-dns"
       },
-      // 各模板统一保留此规则，让 TUN 未自动接管或经 Mixed 转发的明文 DNS 查询也走相同的 DNS 分流。
+      // Universal、Linux TUN 和 Linux eBPF 模板保留此规则，
+      // 让进入路由的明文 DNS 查询（包括 Mixed 转发的查询）使用同一套 DNS 分流。
+      // Momo 普通模式按专用入站 dns-in 匹配。
 
       // 私有地址（局域网、回环等）不经过代理，避免访问软路由和局域网设备异常
       { "ip_is_private": true, "action": "route", "outbound": "direct" },
