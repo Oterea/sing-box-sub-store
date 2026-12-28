@@ -13,6 +13,7 @@ Sing-box configuration templates and Sub-Store scripts for OpenWrt, Momo, Linux,
 - [解决的问题](#解决的问题)
 - [免责声明与使用限制](#免责声明与使用限制)
 - [工作流程](#工作流程)
+- [核心与功能兼容性](#核心与功能兼容性)
 - [快速使用](#快速使用)
 - [生成的策略组](#生成的策略组)
 - [模板选择](#模板选择)
@@ -63,6 +64,20 @@ sing-box.js：生成策略组并填充模板
 `rename.js` 负责节点名称，`sing-box.js` 负责读取订阅、生成机场和地区策略组，并填充模板中的主代理组和业务策略组。两个脚本不直接调用，通过订阅名称关联。地区识别不再依赖固定的节点名称格式或末尾编号。
 
 模板负责定义业务策略组、路由规则和规则集，脚本负责动态生成策略组成员。
+
+## 核心与功能兼容性
+
+选择模板前，请确认设备实际运行的 sing-box 核心支持所需功能。
+
+| 模板或功能 | 运行要求 |
+| --- | --- |
+| 常规 TUN 模板 | 支持对应模板配置的 sing-box 1.15 核心，系统允许创建 TUN 接口 |
+| URLTest 自动选路 | 核心支持 `urltest` 出站 |
+| Smart 智能选路（`autotype=smart`） | 核心支持 `smart` 出站，可使用 [MiChongs/sing-box](https://github.com/MiChongs/sing-box) |
+| `ebpf-tmpl.json` | 从 [MiChongs Releases](https://github.com/MiChongs/sing-box/releases) 选择带 `-ebpf` 的 Linux 构建，运行 `sing-box version` 确认 Tags 包含 `with_ebpf` |
+| 双 `socket_assign`（eBPF 模板默认启用） | Linux 内核支持两侧的 eBPF、TC、网络命名空间和 veth，进程具备相应权限 |
+
+eBPF 入站仍为实验性功能。启用前请查看 [选包、能力预检和 R2S 实测环境](templates/sing-box-1.15/README.md#ebpf)及 [MiChongs eBPF 文档](https://michongs.github.io/sing-box/zh-Hans/docs/configuration/inbound/ebpf/)。
 
 ## 快速使用
 

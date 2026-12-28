@@ -355,7 +355,53 @@ kmod-nft-queue
 
 ## eBPF
 
-`ebpf-tmpl.json` 基于 `momo-core-tmpl.json`，用 eBPF 替换 TUN、自动重定向和对应的路由 `bypass`。使用带 `with_ebpf` 的 MiChongs 核心，先确认 Linux 内核支持两侧的 `socket_assign` 和 veth（OpenWrt 可检查 `kmod-veth`）。避免同时运行其他透明代理接管。
+`ebpf-tmpl.json` 基于 `momo-core-tmpl.json`，用 eBPF 替换 TUN、自动重定向和对应的路由 `bypass`。**eBPF 入站及双 `socket_assign` 仍为实验性功能。** 避免同时运行其他透明代理接管。
+
+### 选择 sing-box 核心
+
+从 [MiChongs/sing-box Releases](https://github.com/MiChongs/sing-box/releases) 下载文件名带 `-ebpf` 的 Linux 构建。先用 `uname -m` 确认系统架构，再按系统选择安装包。下表使用 [R2S 实测版本的发布文件](https://github.com/MiChongs/sing-box/releases/tag/v1.15.0-beta.4-xiaobaf14g.3) 举例。
+
+| 设备与系统 | 架构 | 安装包文件名后缀 |
+| --- | --- | --- |
+| R2S、R4S 等 OpenWrt / ImmortalWrt（musl） | `aarch64` | `linux-arm64-musl-ebpf.tar.gz` |
+| N100、N5105 等 OpenWrt / ImmortalWrt（musl） | `x86_64` | `linux-amd64-ebpf.tar.gz` |
+| ARM64 Debian / Ubuntu | `aarch64` | `linux-arm64-ebpf.tar.gz` |
+| x86_64 Debian / Ubuntu | `x86_64` | `linux-amd64-ebpf.tar.gz` |
+
+该版本的通用 amd64 构建默认关闭 CGO。使用 musl 的 x86_64 OpenWrt 请选通用版，避开依赖 glibc 的 `amd64-v3-glibc` 构建。详见 [发布工作流](https://github.com/MiChongs/sing-box/blob/v1.15.0-beta.4-xiaobaf14g.3/.github/workflows/xiaobaf14g-release.yml#L202-L226)。
+
+运行 `sing-box version`，确认 `Tags` 包含 `with_ebpf`。如果设备安装了多个核心，以下检查都要使用服务实际调用的可执行文件路径。
+
+### 检查 Linux 内核和接口
+
+双 `socket_assign` 需要 Linux 内核支持 eBPF、TC、网络命名空间和 veth。OpenWrt 缺少 veth 时可检查与当前内核匹配的 `kmod-veth`。仅凭内核版本号无法确认这些能力。
+
+以 root 或具备相应权限的账户运行预检。将 `eth0.10` 换成默认出口接口，将 `br-lan` 换成实际 LAN 接口，并同步调整模板的 `shared.interface`。
+
+```sh
+sing-box tools ebpf status \
+    --mode all \
+    --local-data-plane socket_assign \
+    --shared-data-plane socket_assign \
+    --local-interface eth0.10 \
+    --interface br-lan
+```
+
+预检不会挂载 eBPF 程序。请核对必需项是否全部通过，并查看警告。启动后还需确认两侧实际挂载成功。详见 [MiChongs eBPF 文档](https://michongs.github.io/sing-box/zh-Hans/docs/configuration/inbound/ebpf/)。
+
+### R2S 实测环境
+
+以下记录仅代表已验证的组合，不能据此推断最低版本要求。
+
+| 项目 | 实测值 |
+| --- | --- |
+| 设备和系统 | NanoPi R2S，ARM64，ImmortalWrt |
+| Linux 内核 | `6.12.103` |
+| sing-box 核心 | MiChongs `1.15.0-beta.4-xiaobaf14g.3`，含 `with_ebpf` |
+| 本机和 LAN | `local` 在 `eth0.10`、`shared` 在 `br-lan` 均使用 `socket_assign` |
+| 验证结果 | 两侧均通过 TCX 挂载，内核深度检查通过，已观察到实际连接 |
+
+### 接管与绕过规则
 
 - `local` 接管路由器本机，`shared.interface` 默认接管 `br-lan`，请按实际 LAN 接口调整。两侧均接管 TCP、UDP 和普通 53 端口 DNS，IPv6 接管沿用核心默认开启，DNS 查询策略仍为 `ipv4_only`。
 - `local` 和 `shared` 的 `bypass_rule_set` 均只包含 `geoip/cn`。私网绕过由 `bypass_private_address` 单独控制。
