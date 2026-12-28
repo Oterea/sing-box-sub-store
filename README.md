@@ -500,7 +500,7 @@ docker network inspect $(docker network ls -q) \
 - `linux-tmpl.json`：Linux 独立运行 sing-box。
 - `momo-tmpl.json`：Momo 普通代理模式。
 - `momo-core-tmpl.json`：Momo 仅核心模式，由 sing-box 负责 TUN 和自动重定向。
-- `ebpf-tmpl.json` 用于支持双 `socket_assign` 的 Linux 路由器。国内绕过优先于 Global，详见 [eBPF 说明](templates/sing-box-1.15/README.md#ebpf)。
+- `ebpf-tmpl.json` 用于支持双 `socket_assign` 的 Linux 路由器。本机和 LAN 的 `bypass_rule_set` 均只包含 `geoip/cn`，详见 [eBPF 说明](templates/sing-box-1.15/README.md#ebpf)。
 
 ### 模板是否使用 FakeIP？
 

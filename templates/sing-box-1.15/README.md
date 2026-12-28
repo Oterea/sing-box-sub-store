@@ -348,8 +348,9 @@ kmod-nft-queue
 `ebpf-tmpl.json` 基于 `momo-core-tmpl.json`，用 eBPF 替换 TUN、自动重定向和对应的路由 `bypass`。使用带 `with_ebpf` 的 MiChongs 核心，先确认 Linux 内核支持两侧的 `socket_assign` 和 veth（OpenWrt 可检查 `kmod-veth`）。避免同时运行其他透明代理接管。
 
 - `local` 接管路由器本机，`shared.interface` 默认接管 `br-lan`，请按实际 LAN 接口调整。两侧均接管 TCP、UDP 和普通 53 端口 DNS，IPv6 接管沿用核心默认开启，DNS 查询策略仍为 `ipv4_only`。
-- 私网和 `geoip/cn` 地址直接绕过。`geosite/cn`、`geosite/apple@cn` 通过 DNS 学习独占地址，共享地址可在用户态按域名判断。
-- **绕过优先于路由规则**。已绕过的流量不受 Global、业务策略组、853 和 QUIC 拒绝规则控制。需要这些规则优先时，移除两侧的相应 `bypass_rule_set` 条目。私网绕过由 `bypass_private_address` 单独控制。
+- `local` 和 `shared` 的 `bypass_rule_set` 均只包含 `geoip/cn`。私网绕过由 `bypass_private_address` 单独控制。
+- `geosite/cn` 和 `geosite/apple@cn` 保留在 DNS 和路由规则中。未按 IP 绕过的连接按原有路由顺序分流，避免国内域名规则抢在 AI、Google 等策略组之前生效。
+- 已按 IP 绕过的流量仍会跳过 Global、业务策略组和端口拒绝规则。
 
 ## 运行前检查
 

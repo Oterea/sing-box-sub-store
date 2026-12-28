@@ -181,9 +181,7 @@
                 "dns_mode": "hijack",
                 "bypass_private_address": true,
                 "bypass_rule_set": [
-                    "geoip/cn",
-                    "geosite/cn",
-                    "geosite/apple@cn"
+                    "geoip/cn"
                 ]
             },
             "shared": {
@@ -195,9 +193,7 @@
                 "dns_mode": "hijack",
                 "bypass_private_address": true,
                 "bypass_rule_set": [
-                    "geoip/cn",
-                    "geosite/cn",
-                    "geosite/apple@cn"
+                    "geoip/cn"
                 ]
             }
         },
