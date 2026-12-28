@@ -23,7 +23,7 @@
             "dashboard": {
                 "enabled": true,
                 "path": "zashboard",
-                "download_url": "https://gh-proxy.com/https://github.com/Zephyruso/zashboard/archive/refs/heads/gh-pages.zip",
+                "download_url": "https://gh-proxy.com/https://github.com/Desonator/zashboard-fork/releases/download/v3.30.33/dist-no-fonts.zip",
                 "http_client": "default",
                 "update_interval": "1d"
             }

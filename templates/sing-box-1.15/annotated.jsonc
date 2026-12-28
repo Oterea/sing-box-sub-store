@@ -38,7 +38,7 @@
   //     services  跟代理无关、但要跑起来的后台服务
   //
   //  这里开了【两个】api 服务，各托管一个网页面板：
-  //     9696  zashboard
+  //     9696  zashboard（Desonator 分支，支持查看 Smart 权重和历史记录）
   //     9697  官方 sing-box dashboard
   //
   //  ⚠️ 为什么不用 clash_api 的 external_ui 托管面板（那样只要一个端口）：
@@ -74,7 +74,7 @@
       "dashboard": {
         "enabled": true,
         "path": "zashboard",
-        "download_url": "https://gh-proxy.com/https://github.com/Zephyruso/zashboard/archive/refs/heads/gh-pages.zip",
+        "download_url": "https://gh-proxy.com/https://github.com/Desonator/zashboard-fork/releases/download/v3.30.33/dist-no-fonts.zip",
         "http_client": "default",
         "update_interval": "1d"
       }
